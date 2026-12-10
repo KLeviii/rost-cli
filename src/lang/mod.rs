@@ -838,6 +838,8 @@ fn run(s: &Store) -> Result<(), Error> {
     Store::new();
     helpers::save::<u8>(s);
     println!(\"{}\", msg);
+    assert_eq!(save_all(s), helpers::load(1));
+    assert!(s.check(format!(\"{}\", items[0])));
     Ok(())
 }
 ";
@@ -858,7 +860,14 @@ fn run(s: &Store) -> Result<(), Error> {
                 "type helpers 8 in run",
                 "call save 8 in run",
                 "call println 9 in run",
-                "call Ok 10 in run",
+                "call assert_eq 10 in run",
+                "call save_all 10 in run",
+                "type helpers 10 in run",
+                "call load 10 in run",
+                "call assert 11 in run",
+                "call check 11 in run",
+                "call format 11 in run",
+                "call Ok 12 in run",
             ]
         );
     }
