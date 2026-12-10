@@ -1,6 +1,7 @@
 //! Use cases. The only module that composes the domain modules (ARCHITECTURE §4).
 //! Each use case returns the finished compact JSON document.
 
+mod changes;
 mod context;
 mod inspect;
 mod symbols;
@@ -12,6 +13,7 @@ use std::path::PathBuf;
 pub use crate::limits::LimitRequest;
 pub use crate::workspace::ROOT_ENV_VAR;
 
+pub use changes::{ChangesRequest, SCHEMA as CHANGES_SCHEMA, changes};
 pub use context::{ContextRequest, SCHEMA as CONTEXT_SCHEMA, context};
 pub use inspect::{
     DEFAULT_DEPTH as DEFAULT_DEPTH_INSPECT, InspectRequest, MAX_DEPTH as MAX_DEPTH_INSPECT,

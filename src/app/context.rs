@@ -7,6 +7,7 @@ use globset::{Glob, GlobSetBuilder};
 use serde::Serialize;
 
 use super::RootRequest;
+use super::changes::changed_files;
 use crate::error::Error;
 use crate::index;
 use crate::lang::{Mode, Symbol};
@@ -29,6 +30,8 @@ pub struct ContextRequest {
     pub symbols: Vec<String>,
     pub paths: Vec<String>,
     pub explain: bool,
+    /// `--changed`: files changed in Git are seeds (FR-GIT, `git.changed`).
+    pub changed: bool,
     /// Hidden `--rank fused|lexical|graph` (benchmark baselines, ADR-0012).
     pub rank: Option<String>,
     pub stats: bool,
@@ -60,6 +63,9 @@ struct QueryEcho<'a> {
     symbols: &'a [String],
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     paths: &'a [String],
+    /// `--changed`: number of changed files used as seeds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    changed: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -126,9 +132,9 @@ pub fn context(req: &ContextRequest) -> Result<String, Error> {
         .map(|p| p.trim().to_string())
         .filter(|p| !p.is_empty())
         .collect();
-    if query_terms.is_empty() && symbols.is_empty() && paths.is_empty() {
+    if query_terms.is_empty() && symbols.is_empty() && paths.is_empty() && !req.changed {
         return Err(Error::Usage(
-            "give --query with at least one term that is not a stop-word, --symbol or --path"
+            "give --query with at least one term that is not a stop-word, --symbol, --path or --changed"
                 .into(),
         ));
     }
@@ -149,11 +155,23 @@ pub fn context(req: &ContextRequest) -> Result<String, Error> {
         &req.root.cwd,
     )?;
     let ws = Workspace::open(root, &limits);
-    let walk = ws.walk();
-    let walk_ms = started.elapsed().as_millis();
-    let parse_started = Instant::now();
-    let index = index::build(&ws, &walk, None, Mode::References, limits.threads);
-    let parse_ms = parse_started.elapsed().as_millis();
+    // Git runs beside the walk and the parse.
+    let (walk, walk_ms, index, parse_ms, (changed, git_warnings)) = std::thread::scope(|scope| {
+        let git = req
+            .changed
+            .then(|| scope.spawn(|| changed_files(ws.root().path())));
+        let walk = ws.walk();
+        let walk_ms = started.elapsed().as_millis();
+        let parse_started = Instant::now();
+        let index = index::build(&ws, &walk, None, Mode::References, limits.threads);
+        let parse_ms = parse_started.elapsed().as_millis();
+        let changed = match git.map(|h| h.join()) {
+            None => (BTreeMap::new(), Vec::new()),
+            Some(Ok(found)) => found,
+            Some(Err(_)) => return Err(Error::Internal("git thread panicked".into())),
+        };
+        Ok((walk, walk_ms, index, parse_ms, changed))
+    })?;
 
     let rank_started = Instant::now();
     let mut all_paths: Vec<String> = walk
@@ -171,6 +189,7 @@ pub fn context(req: &ContextRequest) -> Result<String, Error> {
             .filter(|p| !paths.is_empty() && globs.is_match(p.as_str()))
             .cloned()
             .collect(),
+        changed,
     };
     let ranking = rank::rank(&index, &all_paths, &query, profile);
     let rank_ms = rank_started.elapsed().as_millis();
@@ -288,8 +307,9 @@ pub fn context(req: &ContextRequest) -> Result<String, Error> {
             terms: &query_terms,
             symbols: &symbols,
             paths: &paths,
+            changed: req.changed.then_some(query.changed.len()),
         },
-        rank_profile: profile.name(),
+        rank_profile: ranking.profile,
         candidates: ranking.items.len(),
         files_parsed: index.files.len(),
         files_with_syntax_errors: index
@@ -319,6 +339,7 @@ pub fn context(req: &ContextRequest) -> Result<String, Error> {
         binary: 0,
         links: walk.links,
     };
+    doc.warnings.extend(git_warnings);
     for (path, message) in &index.problems {
         let mut w = Warning::new("read_error");
         w.path = Some(path.clone());

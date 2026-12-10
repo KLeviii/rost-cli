@@ -52,6 +52,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "changed": {
+          "description": "--changed: number of changed files (staged, unstaged, untracked; not deleted or sensitive) used as seeds. With at least one, the fused profile is fused-2, which adds the git.changed signal.",
+          "$ref": "#/$defs/count"
         }
       }
     },
@@ -184,7 +188,8 @@
                   "term.symbol",
                   "term.path",
                   "graph.rank",
-                  "test.link"
+                  "test.link",
+                  "git.changed"
                 ]
               },
               {
@@ -210,7 +215,8 @@
               "term.symbol",
               "term.path",
               "graph.rank",
-              "test.link"
+              "test.link",
+              "git.changed"
             ]
           },
           "additionalProperties": {

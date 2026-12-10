@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rost.changes/1",
+  "title": "rost changes result",
+  "description": "Command-specific part of the `rost changes` document; it must also validate against envelope-1.schema.json. Without --last/--since, items are the changed files under the workspace root, sorted by path (FR-GIT-2..5). With --last or --since, items are commits, newest first (FR-GIT-6). Files on the sensitive-file deny-list are left out and counted in `excluded.sensitive`.",
+  "type": "object",
+  "required": [
+    "schema",
+    "root",
+    "branch",
+    "result"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rost.changes/1"
+    },
+    "root": {
+      "const": "."
+    },
+    "branch": {
+      "$ref": "#/$defs/branch"
+    },
+    "scope": {
+      "description": "Working-tree mode: which changes are listed.",
+      "enum": [
+        "all",
+        "staged",
+        "unstaged"
+      ]
+    },
+    "files": {
+      "description": "Working-tree mode: changed files listed before max_results and the byte budget.",
+      "$ref": "#/$defs/count"
+    },
+    "staged": {
+      "$ref": "#/$defs/count"
+    },
+    "unstaged": {
+      "$ref": "#/$defs/count"
+    },
+    "untracked": {
+      "$ref": "#/$defs/count"
+    },
+    "conflicted": {
+      "$ref": "#/$defs/count"
+    },
+    "last": {
+      "description": "Log mode: --last as given.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "since": {
+      "description": "Log mode: --since as given.",
+      "type": "string"
+    },
+    "commits": {
+      "description": "Log mode: commits returned by git (at most max_results).",
+      "$ref": "#/$defs/count"
+    },
+    "stats": {
+      "description": "--stats only; timings vary between runs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "git_ms",
+        "total_ms"
+      ],
+      "properties": {
+        "git_ms": {
+          "$ref": "#/$defs/count"
+        },
+        "total_ms": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/file"
+              },
+              {
+                "$ref": "#/$defs/commit"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "scope",
+        "files",
+        "staged",
+        "unstaged",
+        "untracked",
+        "conflicted"
+      ]
+    },
+    {
+      "required": [
+        "commits"
+      ]
+    }
+  ],
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "head": {
+          "description": "Branch name; absent when HEAD is detached.",
+          "type": "string"
+        },
+        "detached": {
+          "const": true
+        },
+        "initial": {
+          "description": "The branch has no commits yet.",
+          "const": true
+        },
+        "upstream": {
+          "type": "string"
+        },
+        "ahead": {
+          "$ref": "#/$defs/count"
+        },
+        "behind": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "lines"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "change"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "change": {
+          "enum": [
+            "modified",
+            "added",
+            "deleted",
+            "renamed",
+            "copied",
+            "type_changed",
+            "untracked",
+            "conflicted"
+          ]
+        },
+        "staged": {
+          "description": "Has changes in the index.",
+          "const": true
+        },
+        "unstaged": {
+          "description": "Has changes in the working tree, or is untracked.",
+          "const": true
+        },
+        "from": {
+          "description": "Original path of a rename or copy.",
+          "type": "string"
+        },
+        "added": {
+          "description": "Added lines, staged and unstaged summed. Absent for binary and untracked files.",
+          "$ref": "#/$defs/count"
+        },
+        "deleted": {
+          "$ref": "#/$defs/count"
+        },
+        "binary": {
+          "const": true
+        },
+        "symbols": {
+          "description": "Innermost definitions that contain changed lines (FR-GIT-4); for a new file, its top-level definitions. At most 20.",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/symbol"
+          }
+        },
+        "symbols_total": {
+          "description": "Number of changed definitions when not all are listed.",
+          "$ref": "#/$defs/count"
+        },
+        "tests": {
+          "description": "Test files linked by name to this source file, or source files linked to this test (FR-GIT-5). At most 20.",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dependents": {
+          "description": "Files referencing a name of a changed definition (depth 1, by name; names shorter than 3 characters, impl blocks and modules are not looked up). At most 20.",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dependents_total": {
+          "$ref": "#/$defs/count"
+        },
+        "dependents_skipped": {
+          "description": "Names of changed definitions whose text occurs in more than 100 files (such as new or build): dependents were not looked up for them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "subject",
+        "paths"
+      ],
+      "properties": {
+        "commit": {
+          "description": "Abbreviated hash (12 hex digits unless ambiguous).",
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,64}$"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "paths": {
+          "description": "Changed paths under the workspace root. At most 20.",
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "paths_total": {
+          "description": "Number of changed paths when not all are listed.",
+          "$ref": "#/$defs/count"
+        }
+      }
+    }
+  }
+}

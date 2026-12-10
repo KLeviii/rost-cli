@@ -14,12 +14,14 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("workspace", &["error", "limits"]),
     ("project", &["workspace"]),
     ("lang", &["error"]),
+    ("git", &[]),
     ("index", &["error", "lang", "workspace"]),
     ("rank", &["error", "index", "lang"]),
     (
         "app",
         &[
             "error",
+            "git",
             "index",
             "lang",
             "limits",

@@ -6,6 +6,7 @@
 //! whose bytes contain the name are parsed: a name-based reference cannot
 //! exist in a file that does not contain the name.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -15,11 +16,12 @@ use crate::error::Error;
 use crate::lang::{self, Extractor, FileSymbols, Language, Mode, Worker};
 use crate::workspace::{Content, FileEntry, Walk, Workspace};
 
-/// Byte-level pre-filter for one identifier or prefix.
+/// Byte-level pre-filter for identifiers (exact) or one identifier prefix.
 #[derive(Debug, Clone)]
 pub struct Filter {
     regex: Regex,
-    name: String,
+    /// Sorted, deduplicated.
+    names: Vec<String>,
     prefix: bool,
 }
 
@@ -28,39 +30,71 @@ impl Filter {
     /// Word boundaries are added only next to word characters, so `$emit`
     /// and `_private` still match.
     pub fn name(name: &str, prefix: bool) -> Result<Filter, Error> {
+        Filter::build(vec![name.to_string()], prefix)
+    }
+
+    /// Match any of `names` as a whole identifier.
+    pub fn names(names: &[String]) -> Result<Filter, Error> {
+        Filter::build(names.to_vec(), false)
+    }
+
+    fn build(mut names: Vec<String>, prefix: bool) -> Result<Filter, Error> {
+        names.retain(|n| !n.is_empty());
+        names.sort();
+        names.dedup();
+        if names.is_empty() {
+            return Err(Error::Internal("name filter without names".into()));
+        }
         let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
         // ASCII-only boundary: the release build has no Unicode tables.
         let boundary = "(?-u:\\b)";
-        let left = if word(name.chars().next()) {
-            boundary
-        } else {
-            ""
-        };
-        let right = if !prefix && word(name.chars().last()) {
-            boundary
-        } else {
-            ""
-        };
-        let regex = Regex::new(&format!("{left}{}{right}", regex::escape(name)))
+        let alternatives: Vec<String> = names
+            .iter()
+            .map(|name| {
+                let left = if word(name.chars().next()) {
+                    boundary
+                } else {
+                    ""
+                };
+                let right = if !prefix && word(name.chars().last()) {
+                    boundary
+                } else {
+                    ""
+                };
+                format!("{left}{}{right}", regex::escape(name))
+            })
+            .collect();
+        let regex = Regex::new(&format!("(?:{})", alternatives.join("|")))
             .map_err(|e| Error::Internal(format!("name filter: {e}")))?;
         Ok(Filter {
             regex,
-            name: name.to_string(),
+            names,
             prefix,
         })
     }
 
-    /// Whether an extracted name is the one looked up.
+    /// Whether an extracted name is one looked up.
     pub fn matches_name(&self, name: &str) -> bool {
         if self.prefix {
-            name.starts_with(&self.name)
+            self.names.iter().any(|n| name.starts_with(n.as_str()))
         } else {
-            name == self.name
+            self.names
+                .binary_search_by(|n| n.as_str().cmp(name))
+                .is_ok()
         }
     }
 
     pub fn is_match(&self, bytes: &[u8]) -> bool {
         self.regex.is_match(bytes)
+    }
+
+    /// The looked-up names that occur in `bytes` (exact filters only).
+    pub fn names_in(&self, bytes: &[u8]) -> BTreeSet<String> {
+        self.regex
+            .find_iter(bytes)
+            .map(|m| String::from_utf8_lossy(m.as_bytes()).into_owned())
+            .filter(|n| self.matches_name(n))
+            .collect()
     }
 }
 
@@ -95,6 +129,50 @@ pub struct Index {
 }
 
 /// Parse the workspace's source files, or only those matching `filter`.
+/// For each name of an exact `filter`, the files of `walk` in a parsable
+/// language whose text contains it, as indices into `walk.files`. A byte scan
+/// only: no parsing.
+pub fn scan_names(
+    ws: &Workspace,
+    walk: &Walk,
+    filter: &Filter,
+    threads: usize,
+) -> BTreeMap<String, Vec<usize>> {
+    let candidates: Vec<usize> = (0..walk.files.len())
+        .filter(|&i| Language::from_file_name(walk.files[i].rel.file_name()).is_some())
+        .collect();
+    let next = AtomicUsize::new(0);
+    let merged = Mutex::new(BTreeMap::<String, Vec<usize>>::new());
+    let threads = threads.clamp(1, candidates.len().max(1));
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let mut local: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&file) = candidates.get(i) else {
+                        break;
+                    };
+                    if let Ok(Content::Text(bytes)) = ws.read(&walk.files[file]) {
+                        for name in filter.names_in(&bytes) {
+                            local.entry(name).or_default().push(file);
+                        }
+                    }
+                }
+                let mut all = merged.lock().unwrap_or_else(|e| e.into_inner());
+                for (name, files) in local {
+                    all.entry(name).or_default().extend(files);
+                }
+            });
+        }
+    });
+    let mut all = merged.into_inner().unwrap_or_else(|e| e.into_inner());
+    for files in all.values_mut() {
+        files.sort_unstable();
+    }
+    all
+}
+
 pub fn build(
     ws: &Workspace,
     walk: &Walk,

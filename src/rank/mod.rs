@@ -4,16 +4,25 @@
 
 pub mod terms;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::index::Index;
+use crate::lang;
 
 /// Signal names, in the order of [`Ranked::value`] and [`Ranked::raw`].
-pub const SIGNALS: [&str; 4] = ["term.symbol", "term.path", "graph.rank", "test.link"];
+pub const SIGNALS: [&str; SIGNAL_COUNT] = [
+    "term.symbol",
+    "term.path",
+    "graph.rank",
+    "test.link",
+    "git.changed",
+];
+pub const SIGNAL_COUNT: usize = 5;
 const TERM_SYMBOL: usize = 0;
 const TERM_PATH: usize = 1;
 const GRAPH: usize = 2;
 const TEST: usize = 3;
+const GIT: usize = 4;
 
 /// A name defined in more files than this adds no graph edges: `new`, `get`
 /// or `fmt` would otherwise connect almost every file to every other.
@@ -47,20 +56,24 @@ impl Profile {
         }
     }
 
-    /// Value of the `rank_profile` output field.
-    pub fn name(self) -> &'static str {
-        match self {
-            Profile::Fused => "fused-1",
-            Profile::Lexical => "lexical-1",
-            Profile::Graph => "graph-1",
+    /// Value of the `rank_profile` output field. `changed`: the query has
+    /// changed-file seeds (`--changed`), which switches the fused weights.
+    pub fn name(self, changed: bool) -> &'static str {
+        match (self, changed) {
+            (Profile::Fused, false) => "fused-1",
+            (Profile::Fused, true) => "fused-2",
+            (Profile::Lexical, _) => "lexical-1",
+            (Profile::Graph, _) => "graph-1",
         }
     }
 
-    pub fn weights(self) -> [f64; 4] {
-        match self {
-            Profile::Fused => [0.45, 0.25, 0.20, 0.10],
-            Profile::Lexical => [0.70, 0.30, 0.0, 0.0],
-            Profile::Graph => [0.0, 0.0, 1.0, 0.0],
+    /// Weights in [`SIGNALS`] order. The baselines ignore Git.
+    pub fn weights(self, changed: bool) -> [f64; SIGNAL_COUNT] {
+        match (self, changed) {
+            (Profile::Fused, false) => [0.45, 0.25, 0.20, 0.10, 0.0],
+            (Profile::Fused, true) => [0.35, 0.20, 0.20, 0.10, 0.15],
+            (Profile::Lexical, _) => [0.70, 0.30, 0.0, 0.0, 0.0],
+            (Profile::Graph, _) => [0.0, 0.0, 1.0, 0.0, 0.0],
         }
     }
 }
@@ -74,6 +87,16 @@ pub struct Query {
     pub symbols: Vec<String>,
     /// Paths matched by `--path` globs.
     pub path_hits: BTreeSet<String>,
+    /// Changed files (`--changed`) and their changed lines.
+    pub changed: BTreeMap<String, ChangedFile>,
+}
+
+/// Changed lines of one file, new side, 1-based and inclusive.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ChangedFile {
+    /// New or untracked: every top-level definition counts as changed.
+    pub whole: bool,
+    pub ranges: Vec<(usize, usize)>,
 }
 
 /// What a ranked item points at.
@@ -91,9 +114,9 @@ pub struct Ranked {
     /// `Σ weight · value`, full precision (round for output only).
     pub score: f64,
     /// Signals normalized to [0, 1] within the call.
-    pub value: [f64; 4],
+    pub value: [f64; SIGNAL_COUNT],
     /// Signals before normalization (`--explain`).
-    pub raw: [f64; 4],
+    pub raw: [f64; SIGNAL_COUNT],
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -108,14 +131,17 @@ pub struct GraphStats {
 pub struct Ranking {
     /// Every item with a positive score, best first.
     pub items: Vec<Ranked>,
-    pub weights: [f64; 4],
+    pub weights: [f64; SIGNAL_COUNT],
+    /// [`Profile::name`] for this query.
+    pub profile: &'static str,
     pub graph: GraphStats,
 }
 
 /// Rank files and definitions. `paths` are all walked files, sorted; the
 /// parsed ones appear in `index.files`, also sorted by path.
 pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) -> Ranking {
-    let weights = profile.weights();
+    let changed = !query.changed.is_empty();
+    let weights = profile.weights(changed);
     let terms: Vec<&str> = query
         .terms
         .iter()
@@ -216,7 +242,12 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
                 .binary_search(&f.path)
                 .map_or(0.0, |p| norm(path_raw[p], path_max));
             let symbol = max_of(symbol_raw[i].iter().map(|&r| norm(r, symbol_max)));
-            path.max(symbol)
+            let changed = if query.changed.contains_key(&f.path) {
+                1.0
+            } else {
+                0.0
+            };
+            path.max(symbol).max(changed)
         })
         .collect();
     // graph.rank is the rank a file or definition gets above its baseline
@@ -245,6 +276,7 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
     let seeded: Vec<bool> = (0..paths.len())
         .map(|p| {
             path_raw[p] > 0.0
+                || query.changed.contains_key(&paths[p])
                 || file_of
                     .get(paths[p].as_str())
                     .is_some_and(|&f| symbol_raw[f].iter().any(|&r| r > 0.0))
@@ -253,7 +285,7 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
     let mut source_keys = BTreeSet::new();
     let mut test_keys = BTreeSet::new();
     for (p, path) in paths.iter().enumerate() {
-        if seeded[p] {
+        if seeded[p] && lang::is_source(path) {
             let (is_test, key) = test_key(path);
             if is_test {
                 test_keys.insert(key);
@@ -278,6 +310,10 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
     let test_raw: Vec<f64> = paths
         .iter()
         .map(|path| {
+            // Test links pair code files only, never docs of the same name.
+            if !lang::is_source(path) {
+                return 0.0;
+            }
             let (is_test, key) = test_key(path);
             let named = if is_test {
                 source_keys.contains(&key)
@@ -302,16 +338,29 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
     let mut items = Vec::new();
     for (p, path) in paths.iter().enumerate() {
         let graph_raw = file_of.get(path.as_str()).map_or(0.0, |&f| file_rank[f]);
-        let raw = [0.0, path_raw[p], graph_raw, test_raw[p]];
+        let git = if query.changed.contains_key(path) {
+            1.0
+        } else {
+            0.0
+        };
+        let raw = [0.0, path_raw[p], graph_raw, test_raw[p], git];
         let value = [
             0.0,
             norm(raw[TERM_PATH], path_max),
             norm(raw[GRAPH], file_rank_max),
             raw[TEST],
+            raw[GIT],
         ];
         push(&mut items, Target::File(p), value, raw, &weights);
     }
     for (f, file) in index.files.iter().enumerate() {
+        let touched: BTreeSet<usize> = query
+            .changed
+            .get(&file.path)
+            .map(|c| lang::touched_definitions(&file.symbols.symbols, &c.ranges, c.whole))
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
         for (s, symbol) in file.symbols.symbols.iter().enumerate() {
             // An impl block shares its type's name; the flow belongs to the type.
             let flow = graph
@@ -320,12 +369,14 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
                 .and_then(|n| def_flow.get(&(f, n)))
                 .copied()
                 .unwrap_or(0.0);
-            let raw = [symbol_raw[f][s], 0.0, flow, 0.0];
+            let git = if touched.contains(&s) { 1.0 } else { 0.0 };
+            let raw = [symbol_raw[f][s], 0.0, flow, 0.0, git];
             let value = [
                 norm(raw[TERM_SYMBOL], symbol_max),
                 0.0,
                 norm(flow, def_flow_max),
                 0.0,
+                raw[GIT],
             ];
             push(
                 &mut items,
@@ -351,11 +402,18 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
     Ranking {
         items,
         weights,
+        profile: profile.name(changed),
         graph: graph.stats,
     }
 }
 
-fn push(items: &mut Vec<Ranked>, target: Target, value: [f64; 4], raw: [f64; 4], w: &[f64; 4]) {
+fn push(
+    items: &mut Vec<Ranked>,
+    target: Target,
+    value: [f64; SIGNAL_COUNT],
+    raw: [f64; SIGNAL_COUNT],
+    w: &[f64; SIGNAL_COUNT],
+) {
     let score = value.iter().zip(w).map(|(v, w)| v * w).sum::<f64>();
     // Items that would print as score 0 are not candidates.
     if score >= MIN_SCORE {
@@ -430,7 +488,7 @@ fn path_terms(path: &str) -> Vec<String> {
 /// Whether a path is a test, and the stem that links it to its source file:
 /// `foo.rs` ↔ `tests/foo.rs`, `foo.ts` ↔ `foo.test.ts` / `foo.spec.ts`,
 /// `foo.py` ↔ `test_foo.py`, `foo.go` ↔ `foo_test.go`.
-fn test_key(path: &str) -> (bool, String) {
+pub fn test_key(path: &str) -> (bool, String) {
     let lower = path.to_ascii_lowercase();
     let (dirs, file) = lower.rsplit_once('/').unwrap_or(("", lower.as_str()));
     let mut stem = file.split('.').next().unwrap_or(file).to_string();
@@ -669,20 +727,20 @@ mod tests {
     #[test]
     fn scores_that_round_to_zero_are_not_candidates() {
         let mut items = Vec::new();
-        let w = Profile::Graph.weights();
+        let w = Profile::Graph.weights(false);
         push(
             &mut items,
             Target::File(0),
-            [0.0, 0.0, 0.0004, 0.0],
-            [0.0; 4],
+            [0.0, 0.0, 0.0004, 0.0, 0.0],
+            [0.0; SIGNAL_COUNT],
             &w,
         );
         assert!(items.is_empty());
         push(
             &mut items,
             Target::File(1),
-            [0.0, 0.0, 0.0005, 0.0],
-            [0.0; 4],
+            [0.0, 0.0, 0.0005, 0.0, 0.0],
+            [0.0; SIGNAL_COUNT],
             &w,
         );
         assert_eq!(items.len(), 1);

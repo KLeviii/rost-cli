@@ -68,12 +68,11 @@ flowchart TD
   index --> lang & workspace & error
   rank --> index & lang & error
   project --> workspace
-  git --> workspace
   lang --> error
   output --> limits & error
   workspace --> limits & error
   limits --> error
-  app --> limits & workspace & error & lang & index & rank
+  app --> limits & workspace & error & lang & index & rank & git
   cli --> output & error
 ```
 
@@ -93,7 +92,7 @@ The edges between modules that exist are enforced by `tests/architecture.rs`; a 
 | `lang` | Map file → language; parse with Tree-sitter; run ROST-owned queries (`src/lang/queries/*.scm`) with the core `Query` engine; extract Vue `<script>` blocks (M9); produce `FileSymbols` | Grammar registry, query files | `Language::from_file_name(name)`; `extract(Language, &[u8]) -> Result<FileSymbols { symbols, syntax_errors }>` (references and imports join in M6) | `tree-sitter`, grammar crates; `error` only inside the crate |
 | `index` | Parse workspace files in parallel (`std::thread::scope`, atomic work index; one `Worker` per thread, queries shared); optional byte pre-filter for one identifier; M7 adds the file-level reference graph | `Index { files, unparsed, problems }`; M7: `RefGraph` (CSR adjacency) | `index::build(ws, &walk, Option<&Filter>, Mode, threads) -> Index`; `Filter::name(name, prefix)` | `lang`, `workspace`, `error` (rayon rejected in S2) |
 | `rank` | Term processing (`rank::terms`), idf-weighted lexical scoring with identifier splitting, personalized PageRank over the file graph, signal fusion, explanations | Weights and constants per `Profile` (`fused-1`, baselines `lexical-1`, `graph-1`) | `rank(&Index, &paths, &Query, Profile) -> Ranking` | `index`, `lang`, `error` |
-| `git` | Run `git` with fixed argument lists, timeouts and output caps; parse porcelain v2, numstat, hunks, log | — | `Git::status()`, `diff_numstat()`, `diff_hunks()`, `log(n)` | `std::process` |
+| `git` | Find the work tree (nearest ancestor with `.git`, without starting `git`); run `git` with fixed argument lists, a hardened environment, a 10 s timeout and a 64 MiB output cap; parse porcelain v2 status, `-U0` diffs (ranges and line counts in one pass) and log | — | `Git::open(root, timeout)`, `status()`, `diff(Side::{Staged, Unstaged, Head})`, `log(n, since)` | `std::process` only |
 | `project` | Parse manifests (TOML, JSON, minimal XML/Gradle scanning), detect ecosystems, frameworks, entry points, test layout | — | `inspect(&Workspace) -> ProjectInfo` | `serde_json`, `toml` |
 | `output` | Response envelope, field naming, stable ordering, byte budgeting, token estimate, secret redaction, JSON/text rendering | Schema versions | `Document<H>::render(Vec<Candidate>, &Limits) -> Result<String>`; `fit(candidates, available, max_results)`; `render_error(&Error)`. Implemented in M2: envelope, budgeter, error documents. Redaction and text rendering come later | `limits`, `error`, `serde`, `serde_json` |
 | `app` | Use cases: `inspect`, `symbols`, `context`, `changes` (MVP); `map`, `deps`, `doctor` later | — | `app::inspect(&InspectRequest) -> Result<String>` (finished compact JSON; implemented in M4), later `app::context(...)` the same way | all of the above |
@@ -177,7 +176,7 @@ Query text → lower-case → split on non-alphanumerics → identifier splittin
 | `term.path` | Idf-weighted share of the query terms found in the path segments (last one without extension); 1 for a `--path` glob match | Applies to file items, including files ROST cannot parse |
 | `term.text` | Term matches in comments and doc-strings captured by the tag query (when available) | Not implemented in M7 |
 | `graph.rank` | Personalized PageRank over the file graph (edges referencer → definer, weight `sqrt(ref count) · ln((files + 1) / (referencing files + 1)) / definers`; names defined in more than 16 files add no edges), personalization = each file's strongest lexical hit (changed files from M8). A file item gets its rank, a definition the rank flowing to it along edges named after it; both minus the same quantity with uniform personalization, so hubs that every file uses do not dominate | Technique credited to Aider ([TOOL_LANDSCAPE §2.4](TOOL_LANDSCAPE.md#24-aider-repository-map--be-careful-not-to-copy)) |
-| `git.changed` | Boost if the file is modified, staged or untracked | |
+| `git.changed` | 1 for a changed file (staged, unstaged or untracked; not deleted) and for its innermost changed definitions (a new file: its top-level definitions). Changed files also seed the personalization and `test.link` | Only with `--changed`, which switches the fused profile to `fused-2` (weights 0.35, 0.20, 0.20, 0.10, 0.15); without it no `git` runs |
 | `git.recent` | Boost if the file was changed in the last N commits | P2 |
 | `test.link` | Link between `foo.rs` ↔ `tests/foo.rs`, `foo.ts` ↔ `foo.test.ts`/`foo.spec.ts`, `foo.py` ↔ `test_foo.py`, and test files that reference the definition | Adds tests related to selected source and vice versa |
 

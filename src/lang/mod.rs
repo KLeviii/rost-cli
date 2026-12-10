@@ -128,6 +128,52 @@ impl Language {
     }
 }
 
+/// Indices of the innermost definitions that contain changed lines, in file
+/// order. An enclosing definition is included only if a changed range touches
+/// it outside all of its touched inner definitions; definitions with identical
+/// line ranges are all included. With `whole`, the top-level definitions.
+pub fn touched_definitions(defs: &[Symbol], ranges: &[(usize, usize)], whole: bool) -> Vec<usize> {
+    if whole {
+        return (0..defs.len())
+            .filter(|&i| defs[i].parent.is_none())
+            .collect();
+    }
+    let touches = |s: &Symbol, (a, b): (usize, usize)| s.line <= b && a <= s.end_line;
+    let hit: Vec<usize> = (0..defs.len())
+        .filter(|&i| ranges.iter().any(|&r| touches(&defs[i], r)))
+        .collect();
+    let strictly_inside = |inner: &Symbol, outer: &Symbol| {
+        outer.line <= inner.line
+            && inner.end_line <= outer.end_line
+            && (outer.line, outer.end_line) != (inner.line, inner.end_line)
+    };
+    hit.iter()
+        .copied()
+        .filter(|&o| {
+            let outer = &defs[o];
+            let inner: Vec<&Symbol> = hit
+                .iter()
+                .map(|&i| &defs[i])
+                .filter(|i| strictly_inside(i, outer))
+                .collect();
+            inner.is_empty()
+                || ranges
+                    .iter()
+                    .filter(|&&r| touches(outer, r))
+                    .any(|&(a, b)| {
+                        // Some changed line of this range lies outside every inner hit.
+                        (a.max(outer.line)..=b.min(outer.end_line))
+                            .any(|line| !inner.iter().any(|i| i.line <= line && line <= i.end_line))
+                    })
+        })
+        .collect()
+}
+
+/// Whether a file name is source code in any language, parsed or not.
+pub fn is_source(name: &str) -> bool {
+    Language::from_file_name(name).is_some() || unsupported_source(name).is_some()
+}
+
 /// Source language of a file ROST cannot parse yet, by extension. Used to
 /// report name matches the index could not examine (FR-SY-8).
 pub fn unsupported_source(name: &str) -> Option<&'static str> {

@@ -49,6 +49,9 @@ jobs:
           ./target/release/rost symbols --name 'größe' > /dev/null
           ./target/release/rost symbols --name '$emit' --prefix > /dev/null
           ./target/release/rost context --query 'redact secrets größe' --explain --format jsonl > /dev/null
+          ./target/release/rost changes > /dev/null
+          ./target/release/rost changes --last 3 --format text > /dev/null
+          ./target/release/rost context --changed --query 'git status' > /dev/null
         shell: bash
 
   msrv:

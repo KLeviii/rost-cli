@@ -43,7 +43,7 @@ Pinned by commit hash in `benches/corpora.toml`; cloned by a script, never commi
 | `rost symbols --name` warm | recorded | recorded | recorded | No target set. Measured at M6 (release, warm, one machine): S 138–200 ms; L 1.3 s for a rare name (reading 39k files dominates) and 5.5 s for `new` (7,282 files parsed); peak working set 54 MiB and 251 MiB |
 | `rost context` cold, 16 KiB cap | ≤ 300 ms | ≤ 1.5 s (**at risk, S2**: full parse of django measured 1.85–2.1 s with a sequential walk) | ≤ 10 s (**not met without a cache, S2**: rust-lang/rust full parse 48.7 s on a first run, 9.3 s warm) | hyperfine |
 | `rost context` warm OS file cache | ≤ 200 ms | ≤ 1 s | ≤ 6 s | hyperfine with warmup. Measured at M7 (one machine): S 135–146 ms (ripgrep) and 287–336 ms (vuejs/core, **over**); L 8.0–10.0 s (rust-lang/rust, **over**; parsing 6.4–8.4 s). M not measurable before Python (M9) |
-| `rost changes` (10 changed files) | ≤ 150 ms | ≤ 500 ms | ≤ 3 s | hyperfine |
+| `rost changes` (10 changed files) | ≤ 150 ms | ≤ 500 ms | ≤ 3 s | hyperfine. Measured at M8 with one changed file (one machine, warm): S 185–245 ms (ripgrep, vuejs/core; **over**, mostly two `git` starts of 100–250 ms each on Windows), L 1.3–1.4 s (rust-lang/rust) |
 | Peak working set (`context`; M7: 41 MiB core, 537 MiB rust-lang/rust) | ≤ 100 MiB | ≤ 300 MiB | ≤ 1 GiB | Windows: `PeakWorkingSetSize` via a small harness, or `Measure-Command` plus process counters; Linux: `/usr/bin/time -v` |
 | CPU time / wall time | reported | reported | reported | process times |
 | Threads | ≤ `--threads` + 2 | | | process inspection |

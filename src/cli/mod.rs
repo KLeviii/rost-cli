@@ -9,7 +9,8 @@ use clap::error::ErrorKind;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 use crate::app::{
-    self, ContextRequest, InspectRequest, LimitRequest, ROOT_ENV_VAR, RootRequest, SymbolsRequest,
+    self, ChangesRequest, ContextRequest, InspectRequest, LimitRequest, ROOT_ENV_VAR, RootRequest,
+    SymbolsRequest,
 };
 use crate::error::Error;
 use crate::output::{pretty, render_error, render_jsonl, render_text};
@@ -121,9 +122,27 @@ enum Command {
         /// Add raw signal values and the next rejected candidates
         #[arg(long)]
         explain: bool,
+        /// Seed with files changed in Git (staged, unstaged, untracked)
+        #[arg(long)]
+        changed: bool,
         /// Ranking profile (benchmark baselines)
         #[arg(long, hide = true, value_parser = ["fused", "lexical", "graph"])]
         rank: Option<String>,
+    },
+    /// Current Git changes with changed definitions, related tests and dependents; or recent commits
+    Changes {
+        /// Only changes staged in the index
+        #[arg(long, conflicts_with = "unstaged")]
+        staged: bool,
+        /// Only changes not staged (including untracked files)
+        #[arg(long)]
+        unstaged: bool,
+        /// The last N commits instead of the working tree
+        #[arg(long, value_name = "N", conflicts_with_all = ["since", "staged", "unstaged"])]
+        last: Option<usize>,
+        /// Commits after REV up to HEAD instead of the working tree
+        #[arg(long, value_name = "REV", conflicts_with_all = ["staged", "unstaged"])]
+        since: Option<String>,
     },
 }
 
@@ -217,6 +236,7 @@ fn execute(cli: &Cli) -> Result<String, Error> {
             symbols,
             paths,
             explain,
+            changed,
             rank,
         } => app::context(&ContextRequest {
             root,
@@ -225,7 +245,23 @@ fn execute(cli: &Cli) -> Result<String, Error> {
             symbols: symbols.clone(),
             paths: paths.clone(),
             explain: *explain,
+            changed: *changed,
             rank: rank.clone(),
+            stats: g.stats,
+            available_threads,
+        }),
+        Command::Changes {
+            staged,
+            unstaged,
+            last,
+            since,
+        } => app::changes(&ChangesRequest {
+            root,
+            limits,
+            staged: *staged,
+            unstaged: *unstaged,
+            last: *last,
+            since: since.clone(),
             stats: g.stats,
             available_threads,
         }),
