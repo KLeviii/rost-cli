@@ -232,14 +232,10 @@ fn resolve_file_containment() {
         "path_outside_root"
     );
     assert_eq!(code(".env"), "sensitive_path");
-    assert_eq!(
-        code(".ENV"),
-        if cfg!(windows) || cfg!(target_os = "macos") {
-            "sensitive_path"
-        } else {
-            "not_found"
-        }
-    );
+    // The deny-list is checked by name before the filesystem is touched, and
+    // case-insensitively everywhere: `.ENV` is refused even where it does not
+    // exist, so the answer never reveals whether a sensitive file is present.
+    assert_eq!(code(".ENV"), "sensitive_path");
     assert_eq!(code(".ssh/config"), "sensitive_path");
     assert_eq!(code("nope.rs"), "not_found");
     assert_eq!(code("src"), "usage");
