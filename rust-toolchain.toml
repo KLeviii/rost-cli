@@ -1,0 +1,6 @@
+# Pinned for reproducible builds (ROADMAP §3). Update deliberately, in its own PR.
+# MSRV is declared separately in Cargo.toml (`rust-version`) and tested in CI.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

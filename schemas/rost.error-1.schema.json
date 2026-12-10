@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rost.error/1",
+  "title": "ROST error document",
+  "description": "Printed on stdout when a command fails. Human-readable text goes to stderr. Exit codes: 1 internal, 2 usage, 3 precondition, 4 limit exceeded (FR-OUT-6).",
+  "type": "object",
+  "required": ["schema", "code", "message"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "rost.error/1" },
+    "code": {
+      "description": "Stable identifier. Precondition codes (exit 3) are command-specific, such as git_unavailable.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "examples": ["usage", "path_outside_root", "sensitive_path", "link_not_followed", "not_found", "limit_exceeded", "io", "internal", "git_unavailable"]
+    },
+    "message": { "type": "string" }
+  }
+}

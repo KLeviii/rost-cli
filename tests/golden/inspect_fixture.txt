@@ -1,0 +1,39 @@
+rost.inspect/1: 36 items, 2915 bytes as JSON (~833 tokens, estimated)
+ecosystem  manifest=Cargo.toml name=rust
+ecosystem  manifest=composer.json name=php
+ecosystem  manifest=svc/pyproject.toml name=python package=svc
+ecosystem  manifest=web/package.json name=node package=web
+ecosystem  manifest=crates/core/Cargo.toml name=rust package=demo-core
+member     ecosystem=rust manifest=Cargo.toml pattern=crates/*
+member     ecosystem=node manifest=pnpm-workspace.yaml pattern=web
+framework  evidence=crates/core/Cargo.toml:dependencies.axum name=axum
+framework  evidence=svc/pyproject.toml:project.dependencies.fastapi name=fastapi
+framework  evidence=web/nuxt.config.ts,web/package.json:dependencies.nuxt name=nuxt
+tests      commands=[{"command":"vitest run","manifest":"web/package.json","name":"test"}] dirs=crates/core/tests,svc/tests dirs_total=2 patterns=[{"files":1,"glob":"*.spec.*"},{"files":1,"glob":"test_*.py"},{"files":1,"glob":"tests/*.rs"}]
+language   bytes=229 files=3 name=toml
+language   bytes=102 files=2 name=json
+language   bytes=38 files=2 name=typescript
+language   bytes=35 files=2 name=python
+language   bytes=35 files=2 name=rust
+language   bytes=29 files=2 name=yaml
+language   bytes=28 files=1 name=vue
+language   bytes=17 files=2 name=markdown
+entry      manifest=svc/pyproject.toml name=svc target=svc.cli:main type=script
+entry      manifest=web/package.json name=dev type=script
+entry      manifest=web/package.json name=test type=script
+entry      manifest=crates/core/Cargo.toml name=demo path=crates/core/src/main.rs type=bin
+entry      path=svc/svc/__main__.py type=module
+doc        bytes=9 path=.github/workflows/ci.yml role=ci
+doc        bytes=10 path=CLAUDE.md role=agent
+doc        bytes=7 path=README.md role=readme
+dir        files=1 path=.github
+dir        files=1 path=.github/workflows
+dir        files=3 path=crates
+dir        files=3 path=crates/core
+dir        files=3 path=svc
+dir        files=1 path=svc/svc
+dir        files=1 path=svc/tests
+dir        files=4 path=web
+dir        files=1 path=web/components
+excluded: sensitive=1
+warning: code=manifest_unreadable message="key must be a string at line 1 column 3" path=composer.json

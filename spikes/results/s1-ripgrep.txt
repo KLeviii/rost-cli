@@ -1,0 +1,3 @@
+lang   files     KiB    defs    refs  err_files  MiB/s
+rust     105    2000    3619   15992          0    3.8
+kinds rust: def:class=428 def:function=387 def:interface=7 def:macro=38 def:method=2633 def:module=126 ref:call=15680 ref:implementation=312

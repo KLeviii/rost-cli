@@ -1,0 +1,30 @@
+mode=walk-seq files=226 candidates=105 ms=22 peak_mib=6.1
+mode=walk-par threads=8 files=226 ms=12 peak_mib=6.7
+mode=parse-scope threads=1 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=19 load_ms=176 parse_ms=569 total_ms=764 peak_mib=19.0
+mode=parse-scope threads=4 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=20 load_ms=223 parse_ms=280 total_ms=523 peak_mib=24.8
+mode=parse-scope threads=8 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=20 load_ms=162 parse_ms=125 total_ms=307 peak_mib=29.6
+mode=parse-scope threads=12 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=17 load_ms=167 parse_ms=98 total_ms=282 peak_mib=35.7
+mode=parse-rayon threads=1 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=29 load_ms=131 parse_ms=436 total_ms=596 peak_mib=18.9
+mode=parse-rayon threads=4 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=15 load_ms=148 parse_ms=167 total_ms=330 peak_mib=25.6
+mode=parse-rayon threads=8 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=15 load_ms=154 parse_ms=116 total_ms=285 peak_mib=29.4
+mode=parse-rayon threads=12 files=226 parsed=105 MiB=2.0 defs=3619 refs=15992 walk_ms=15 load_ms=150 parse_ms=102 total_ms=267 peak_mib=35.9
+mode=walk-seq files=676 candidates=529 ms=22 peak_mib=6.0
+mode=walk-par threads=8 files=676 ms=11 peak_mib=7.0
+mode=parse-scope threads=1 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=22 load_ms=134 parse_ms=1252 total_ms=1408 peak_mib=18.5
+mode=parse-scope threads=4 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=36 load_ms=183 parse_ms=569 total_ms=788 peak_mib=27.0
+mode=parse-scope threads=8 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=43 load_ms=181 parse_ms=308 total_ms=532 peak_mib=32.8
+mode=parse-scope threads=12 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=28 load_ms=163 parse_ms=240 total_ms=431 peak_mib=36.9
+mode=parse-rayon threads=1 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=21 load_ms=130 parse_ms=1202 total_ms=1353 peak_mib=18.6
+mode=parse-rayon threads=4 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=34 load_ms=162 parse_ms=469 total_ms=665 peak_mib=23.4
+mode=parse-rayon threads=8 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=38 load_ms=162 parse_ms=306 total_ms=506 peak_mib=27.7
+mode=parse-rayon threads=12 files=676 parsed=529 MiB=4.9 defs=6591 refs=68331 walk_ms=32 load_ms=167 parse_ms=272 total_ms=471 peak_mib=32.3
+mode=walk-seq files=7051 candidates=3052 ms=584 peak_mib=6.6
+mode=walk-par threads=8 files=7051 ms=95 peak_mib=7.9
+mode=parse-scope threads=1 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=545 load_ms=130 parse_ms=4613 total_ms=5288 peak_mib=23.5
+mode=parse-scope threads=4 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=651 load_ms=138 parse_ms=1749 total_ms=2538 peak_mib=35.7
+mode=parse-scope threads=8 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=764 load_ms=162 parse_ms=1212 total_ms=2138 peak_mib=48.8
+mode=parse-scope threads=12 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=973 load_ms=167 parse_ms=934 total_ms=2074 peak_mib=48.2
+mode=parse-rayon threads=1 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=648 load_ms=132 parse_ms=4309 total_ms=5089 peak_mib=23.6
+mode=parse-rayon threads=4 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=584 load_ms=145 parse_ms=1784 total_ms=2513 peak_mib=31.5
+mode=parse-rayon threads=8 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=576 load_ms=139 parse_ms=1135 total_ms=1850 peak_mib=37.1
+mode=parse-rayon threads=12 files=7051 parsed=3052 MiB=20.6 defs=49694 refs=202979 walk_ms=564 load_ms=141 parse_ms=1099 total_ms=1804 peak_mib=45.6

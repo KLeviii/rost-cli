@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rost.context/1",
+  "title": "rost context result",
+  "description": "Command-specific part of the `rost context` document; it must also validate against envelope-1.schema.json. Items are files and definitions ranked by explained fusion of signals (ARCHITECTURE §6), best first; ties are broken by path, line and name. Only the top `limits.max_results` candidates are serialized, so the envelope's `omitted` counts items dropped by the byte budget among those; `candidates` is the total before any cut.",
+  "type": "object",
+  "required": [
+    "schema",
+    "root",
+    "query",
+    "rank_profile",
+    "candidates",
+    "files_parsed",
+    "result"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rost.context/1"
+    },
+    "root": {
+      "const": "."
+    },
+    "query": {
+      "type": "object",
+      "required": [
+        "terms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "--query as given (trimmed).",
+          "type": "string"
+        },
+        "terms": {
+          "description": "Processed terms that were matched: split identifiers, stop-words removed, light suffix stripping (FR-CX-2).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "symbols": {
+          "description": "--symbol seeds.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "paths": {
+          "description": "--path glob seeds.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rank_profile": {
+      "description": "Identifies the weights and constants used (ADR-0012). Changes whenever they change.",
+      "type": "string",
+      "pattern": "^(fused|lexical|graph)-[0-9]+$"
+    },
+    "candidates": {
+      "description": "Items with a positive score, before max_results and the byte budget.",
+      "$ref": "#/$defs/count"
+    },
+    "files_parsed": {
+      "$ref": "#/$defs/count"
+    },
+    "files_with_syntax_errors": {
+      "$ref": "#/$defs/count"
+    },
+    "rejected": {
+      "description": "--explain only: the candidates ranked just after the last one serialized (up to 5), without excerpts.",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "stats": {
+      "description": "--stats only; makes the output non-deterministic.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "path",
+        "kind",
+        "score",
+        "reasons"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^\\\\/]"
+        },
+        "symbol": {
+          "description": "Definition name; absent for file items.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "`file`, or the definition kind of rost symbols.",
+          "enum": [
+            "file",
+            "class",
+            "constant",
+            "enum",
+            "function",
+            "impl",
+            "interface",
+            "macro",
+            "method",
+            "module",
+            "struct",
+            "trait",
+            "type",
+            "union"
+          ]
+        },
+        "lines": {
+          "description": "First and last line of the definition, 1-based.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "items": false,
+          "minItems": 2
+        },
+        "signature": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "score": {
+          "description": "Σ value · weight over `reasons`, rounded to 3 decimals.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reasons": {
+          "description": "Contributing signals as [signal, normalized value, weight]; only signals with a non-zero value and weight.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "enum": [
+                  "term.symbol",
+                  "term.path",
+                  "graph.rank",
+                  "test.link"
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ],
+            "items": false,
+            "minItems": 3
+          }
+        },
+        "raw": {
+          "description": "--explain only: signal values before normalization (non-zero ones).",
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "term.symbol",
+              "term.path",
+              "graph.rank",
+              "test.link"
+            ]
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "excerpt": {
+          "description": "Definition source, at most 30 lines, redacted (FR-SEC-6). Absent for a definition that contains another returned definition of the same file. Under budget pressure excerpts are dropped in rank order and do not return for lower items (FR-CX-5).",
+          "type": "string"
+        },
+        "excerpt_truncated": {
+          "description": "The definition is longer than its excerpt.",
+          "const": true
+        }
+      }
+    }
+  }
+}

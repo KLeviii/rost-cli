@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rost.envelope/1",
+  "title": "ROST response envelope",
+  "description": "Fields shared by every successful ROST document. Command schemas (rost.<command>/1) add their own top-level fields and item shapes. Empty and default-valued fields are omitted (FR-OUT-4).",
+  "type": "object",
+  "required": ["schema", "rost", "limits", "result", "size"],
+  "properties": {
+    "schema": { "type": "string", "pattern": "^rost\\.[a-z_]+/[0-9]+$" },
+    "rost": { "description": "ROST version that produced the document.", "type": "string" },
+    "limits": {
+      "type": "object",
+      "required": ["max_bytes", "max_results"],
+      "additionalProperties": false,
+      "properties": {
+        "max_bytes": { "type": "integer", "minimum": 1024, "maximum": 28000 },
+        "max_results": { "type": "integer", "minimum": 1 },
+        "budget": { "description": "Estimated-token budget the byte limit was derived from (--budget).", "type": "integer", "minimum": 1 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": ["items"],
+      "properties": { "items": { "type": "array" } }
+    },
+    "truncated": { "description": "Present and true when items were dropped or reduced to fit the limits.", "const": true },
+    "omitted": { "description": "Number of serialized candidates left out by max_results or the byte budget. Commands may serialize only a top slice of their ranking (rost context: the top max_results); their schema says so.", "type": "integer", "minimum": 1 },
+    "redacted": { "description": "Secrets replaced by «redacted:kind» in the items (FR-SEC-6). A safety net for known token shapes, not a guarantee.", "type": "integer", "minimum": 1 },
+    "size": {
+      "type": "object",
+      "required": ["bytes", "est_tokens", "token_method"],
+      "additionalProperties": false,
+      "properties": {
+        "bytes": { "description": "Exact byte length of this JSON document, excluding the trailing newline.", "type": "integer", "minimum": 0 },
+        "est_tokens": { "description": "Estimate only, not an exact count for any model (ADR-0003).", "type": "integer", "minimum": 0 },
+        "token_method": { "type": "string" }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["code"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "message": { "type": "string" },
+          "path": { "type": "string" }
+        }
+      }
+    },
+    "excluded": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "sensitive": { "type": "integer", "minimum": 1 },
+        "too_large": { "type": "integer", "minimum": 1 },
+        "binary": { "type": "integer", "minimum": 1 },
+        "links": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

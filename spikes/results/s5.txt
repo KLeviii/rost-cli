@@ -1,0 +1,14 @@
+s5-rmcp size=2773504 clean_build_s=96 crates=84
+s5-minimal size=250880 clean_build_s=15 crates=14
+=== s5-rmcp
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"rmcp","version":"3.13.0"},"instructions":"Repository facts. Matching is lexical; pass identifiers and keywords."}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"rost_context","description":"Ranked, byte-capped code context for search terms. Lexical matching, not semantic.","inputSchema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"max_byte
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"limits\":{\"max_bytes\":4000},\"query\":\"work order save\",\"result\":{\"items\":[]},\"schema\":\"rost.context/1\"}"}],"isError":false}}
+{"jsonrpc":"2.0","id":4,"error":{"code":-32602,"message":"tool not found"}}
+session_ms=291
+=== s5-minimal
+{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"Repository facts. Matching is lexical; pass identifiers and keywords.","protocolVersion":"2025-06-18","serverInfo":{"name":"rost","version":"0.0.0"}}}
+{"id":2,"jsonrpc":"2.0","result":{"tools":[{"description":"Ranked, byte-capped code context for search terms. Lexical matching, not semantic.","inputSchema":{"additionalProperties":false,"properties":{"max_bytes":{"description":"Hard output byte cap","minimum"
+{"id":3,"jsonrpc":"2.0","result":{"content":[{"text":"{\"limits\":{\"max_bytes\":4000},\"query\":\"work order save\",\"result\":{\"items\":[]},\"schema\":\"rost.context/1\"}","type":"text"}]}}
+{"error":{"code":-32602,"message":"unknown tool: nope"},"id":4,"jsonrpc":"2.0"}
+session_ms=178

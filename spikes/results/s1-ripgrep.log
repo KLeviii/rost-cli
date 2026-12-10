@@ -1,0 +1,11 @@
+[load] rust  abi=15 query_ok compile=9.7146ms
+[load] ts    abi=14 query_ok compile=8.9498ms
+[load] tsx   abi=14 query_ok compile=8.5598ms
+[load] js    abi=15 query_ok compile=19.1482ms
+[load] py    abi=15 query_ok compile=5.8199ms
+[load] java  abi=14 query_ok compile=4.1496ms
+[load] php   abi=15 query_ok compile=17.9919ms
+[sample] rust  corpora/ripgrep\build.rs:1 function main
+[sample] rust  corpora/ripgrep\build.rs:12 function set_windows_exe_options
+[sample] rust  corpora/ripgrep\build.rs:33 function set_git_revision_hash
+[sample] rust  corpora/ripgrep\crates\cli\src\decompress.rs:15 class DecompressionMatcherBuilder

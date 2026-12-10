@@ -1,0 +1,14 @@
+lang   files     KiB    defs    refs  err_files  MiB/s
+rust     105    2000       0       0          0    6.2
+kinds rust: 
+lang   files     KiB    defs    refs  err_files  MiB/s
+js        36      76       0       0          0    6.1
+ts       488    4850       0       0          2    5.7
+tsx        5      68       0       0          0    4.1
+vue        4       7       0       0          0    3.9
+kinds js: 
+lang   files     KiB    defs    refs  err_files  MiB/s
+js       111    1342       0       0          2    5.2
+py      2941   19723       0       0          1    5.5
+kinds js: 
+kinds py: 

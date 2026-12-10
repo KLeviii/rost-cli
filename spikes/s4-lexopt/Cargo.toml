@@ -1,0 +1,9 @@
+[package]
+name = "s4-lexopt"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+lexopt = "0.3"

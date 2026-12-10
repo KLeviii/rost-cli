@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain   # installs the version pinned in rust-toolchain.toml
+      - run: cargo fmt --all --check
+
+  test:
+    name: clippy + test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --locked --all-targets --all-features
+      - run: cargo test --locked --all-features
+      - name: Release build size
+        run: |
+          cargo build --locked --release
+          ls -l target/release/rost* || true
+        shell: bash
+      # The release binary is built without dev-dependencies, so its crate
+      # features can differ from the test build's. Run it once for real.
+      - name: Release smoke run
+        run: |
+          ./target/release/rost inspect --root . --format json > /dev/null
+          ./target/release/rost symbols --file src/lang/mod.rs > /dev/null
+          ./target/release/rost symbols --name extract --include-source --format jsonl > /dev/null
+          ./target/release/rost symbols --name 'größe' > /dev/null
+          ./target/release/rost symbols --name '$emit' --prefix > /dev/null
+          ./target/release/rost context --query 'redact secrets größe' --explain --format jsonl > /dev/null
+        shell: bash
+
+  msrv:
+    name: MSRV (1.90)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.90 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +1.90 check --locked --all-targets --all-features
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

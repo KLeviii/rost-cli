@@ -1,0 +1,1 @@
+mode=parse-scope threads=12 files=65094 parsed=40406 MiB=125.9 defs=273621 refs=813348 walk_ms=1340 load_ms=154 parse_ms=6596 total_ms=8090 peak_mib=151.6

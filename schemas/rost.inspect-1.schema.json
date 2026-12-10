@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rost.inspect/1",
+  "title": "rost inspect result",
+  "description": "Command-specific part of the `rost inspect` document. Every document must also validate against envelope-1.schema.json (shared fields). Items are facts in output order: ecosystems, members, frameworks, entry points, tests, languages, documents, directories.",
+  "type": "object",
+  "required": ["schema", "root", "depth", "result"],
+  "properties": {
+    "schema": { "const": "rost.inspect/1" },
+    "root": { "const": "." },
+    "depth": { "type": "integer", "minimum": 1, "maximum": 8 },
+    "stats": {
+      "description": "Only with --stats; makes the output non-deterministic.",
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "result": {
+      "type": "object",
+      "required": ["items"],
+      "properties": { "items": { "type": "array", "items": { "$ref": "#/$defs/fact" } } }
+    }
+  },
+  "$defs": {
+    "path": { "type": "string", "minLength": 1, "pattern": "^[^\\\\/]" },
+    "fact": {
+      "oneOf": [
+        { "$ref": "#/$defs/ecosystem" }, { "$ref": "#/$defs/member" }, { "$ref": "#/$defs/framework" },
+        { "$ref": "#/$defs/entry" }, { "$ref": "#/$defs/tests" }, { "$ref": "#/$defs/language" },
+        { "$ref": "#/$defs/doc" }, { "$ref": "#/$defs/dir" }
+      ]
+    },
+    "ecosystem": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "name", "manifest"],
+      "properties": {
+        "kind": { "const": "ecosystem" },
+        "name": { "enum": ["rust", "node", "python", "jvm", "php"] },
+        "manifest": { "$ref": "#/$defs/path" },
+        "package": { "type": "string" }
+      }
+    },
+    "member": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "ecosystem", "manifest", "pattern"],
+      "properties": {
+        "kind": { "const": "member" },
+        "ecosystem": { "type": "string" },
+        "manifest": { "$ref": "#/$defs/path" },
+        "pattern": { "description": "Member path or glob as declared, not expanded.", "type": "string" }
+      }
+    },
+    "framework": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "name", "evidence"],
+      "properties": {
+        "kind": { "const": "framework" },
+        "name": { "type": "string" },
+        "evidence": {
+          "description": "Marker file paths, or manifest:key pairs such as package.json:dependencies.nuxt.",
+          "type": "array", "minItems": 1, "maxItems": 5, "items": { "type": "string" }
+        }
+      }
+    },
+    "entry": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "type"],
+      "properties": {
+        "kind": { "const": "entry" },
+        "type": { "enum": ["bin", "main", "module", "script", "export"] },
+        "name": { "type": "string" },
+        "path": { "description": "Root-relative file path.", "$ref": "#/$defs/path" },
+        "target": { "description": "Non-path target as declared, such as a Python module:function.", "type": "string" },
+        "manifest": { "$ref": "#/$defs/path" }
+      }
+    },
+    "tests": {
+      "type": "object", "additionalProperties": false, "required": ["kind"],
+      "properties": {
+        "kind": { "const": "tests" },
+        "dirs": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/path" } },
+        "dirs_total": { "type": "integer", "minimum": 1 },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["glob", "files"],
+            "properties": { "glob": { "type": "string" }, "files": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "commands": {
+          "description": "Test scripts declared in manifests. ROST never runs them.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["manifest", "name", "command"],
+            "properties": { "manifest": { "$ref": "#/$defs/path" }, "name": { "type": "string" }, "command": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "language": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "name", "files", "bytes"],
+      "properties": {
+        "kind": { "const": "language" },
+        "name": { "type": "string" },
+        "files": { "type": "integer", "minimum": 1 },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "doc": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "role", "path", "bytes"],
+      "properties": {
+        "kind": { "const": "doc" },
+        "role": { "enum": ["readme", "contributing", "security", "changelog", "license", "agent", "editorconfig", "format", "lint", "ci"] },
+        "path": { "$ref": "#/$defs/path" },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "dir": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "path", "files"],
+      "properties": {
+        "kind": { "const": "dir" },
+        "path": { "$ref": "#/$defs/path" },
+        "files": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+s4-baseline size=138752 clean_build_ms=1801
+s4-clap size=654336 clean_build_ms=18557
+s4-lexopt size=183808 clean_build_ms=3117
+clean release build [-p s1-grammars] mvp: 46s
+clean release build [-p s1-grammars -p s4-clap] mvp: 44s

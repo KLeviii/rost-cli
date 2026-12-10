@@ -1,0 +1,9 @@
+[package]
+name = "s3-winfs"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+ignore = "0.4"

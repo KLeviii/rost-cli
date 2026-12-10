@@ -1,0 +1,10 @@
+lang   files     KiB    defs    refs  err_files  MiB/s
+js        36      76      68     586          0    2.6
+ts       488    4850     580    4256          2    3.0
+tsx        5      68      10      39          0    2.3
+vue        4       7       0       4          0    1.8
+kinds js: def:function=60 def:method=8 ref:call=559 ref:class=27
+kinds ts: def:function=90 def:interface=290 def:method=200 ref:class=1281 ref:type=2975
+kinds tsx: def:interface=9 def:method=1 ref:class=13 ref:type=26
+kinds vue: ref:call=1 ref:type=3
+vue: 11 files, 0 with >=1 definition from <script>

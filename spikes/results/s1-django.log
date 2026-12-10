@@ -1,0 +1,15 @@
+[load] rust  abi=15 query_ok compile=10.0691ms
+[load] ts    abi=14 query_ok compile=7.9101ms
+[load] tsx   abi=14 query_ok compile=8.5067ms
+[load] js    abi=15 query_ok compile=18.6178ms
+[load] py    abi=15 query_ok compile=4.5022ms
+[load] java  abi=14 query_ok compile=3.947ms
+[load] php   abi=15 query_ok compile=13.5797ms
+[sample] js    corpora/django\Gruntfile.js:5 function exports
+[sample] py    corpora/django\django\__init__.py:3 constant VERSION
+[sample] py    corpora/django\django\__init__.py:5 constant __version__
+[sample] py    corpora/django\django\__init__.py:8 function setup
+[sample] py    corpora/django\django\apps\__init__.py:4 constant __all__
+[sample] js    corpora/django\django\contrib\admin\static\admin\js\SelectBox.js:3 function getOptionGroupName
+[sample] js    corpora/django\django\contrib\admin\static\admin\js\SelectBox.js:6 function init
+[sample] js    corpora/django\django\contrib\admin\static\admin\js\SelectBox.js:24 function redisplay

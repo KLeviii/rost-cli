@@ -1,0 +1,35 @@
+[ok]   create junction: Junction created for <TEMP>\s3\repo\junction_out <<===>> <TEMP>\s3\outside
+[NOTE] create dir symlink: Err(Os { code: 1314, kind: Uncategorized, message: "Az ügyfélnek nincs meg a szükséges joga." })
+[ok]   create long path (>260) with std: len=337 Ok(())
+[ok]   unicode NFC + NFD files are distinct: both written
+[ok]   create reserved-name file nul.rs via verbatim prefix: Ok(())
+[ok]   std symlink_metadata(junction).is_symlink(): is_symlink=true is_dir=false
+[ok]   canonicalize(junction) detected as outside root: Ok("\\\\?\\<TEMP>\\s3\\outside")
+[ok]   `..` traversal argument rejected by canonicalize+starts_with: \\?\<TEMP>\s3\outside\secret.txt
+[ok]   path through junction rejected by canonicalize+starts_with: \\?\<TEMP>\s3\outside\secret.txt
+[ok]   note: canonicalize returns verbatim form: verbatim prefix: compare canonical with canonical
+[ok]   ignore walk (follow_links=false) does not enter junction/symlink: 16 entries
+        walk: 
+        walk: café.rs
+        walk: café.rs
+        walk: junction_out
+        walk: long
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789
+        walk: long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\deep.rs
+        walk: nul.rs
+        walk: src
+        walk: src\main.rs
+[ok]   ignore walk reaches the long-path file: 
+[ok]   ignore walk lists reserved-name file: 
+[ok]   read café.rs: fn nfd() {}
+[ok]   read café.rs: fn nfc() {}
+[ok]   read long\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\abcdefghijklmnopqrstuvwxyz0123456789\deep.rs: fn deep() {}
+[ok]   read nul.rs: fn reserved() {}
+[ok]   read src\main.rs: fn main() {}
+        walker file_type "junction_out": is_symlink=true is_dir=false

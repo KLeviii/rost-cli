@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rost.symbols/1",
+  "title": "rost symbols result",
+  "description": "Command-specific part of the `rost symbols` document; it must also validate against envelope-1.schema.json. With --file the header names the file and items are its definitions in file order. With --name the header carries the name, `resolution: \"name\"` and totals; items are definitions (sorted by path and line), then references (same order).",
+  "type": "object",
+  "required": [
+    "schema",
+    "root",
+    "result"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rost.symbols/1"
+    },
+    "root": {
+      "const": "."
+    },
+    "file": {
+      "description": "--file: the outlined file.",
+      "$ref": "#/$defs/path"
+    },
+    "language": {
+      "description": "--file: grammar used; absent when the language is not supported.",
+      "enum": [
+        "rust",
+        "typescript",
+        "tsx",
+        "javascript"
+      ]
+    },
+    "parsed": {
+      "description": "--file: false when the file was not parsed (FR-SY-8); `reason` says why.",
+      "type": "boolean"
+    },
+    "reason": {
+      "enum": [
+        "unsupported_language",
+        "binary",
+        "too_large"
+      ]
+    },
+    "syntax_errors": {
+      "description": "--file: the parser recovered from syntax errors; symbols may be incomplete.",
+      "const": true
+    },
+    "name": {
+      "description": "--name: the identifier or prefix looked up.",
+      "type": "string",
+      "minLength": 1
+    },
+    "prefix": {
+      "description": "--name: `name` is a prefix.",
+      "const": true
+    },
+    "resolution": {
+      "description": "--name: references are matched by name, not resolved by type (FR-SY-2).",
+      "const": "name"
+    },
+    "kind": {
+      "description": "Echo of --kind. With --name it filters definitions only.",
+      "enum": [
+        "class",
+        "constant",
+        "enum",
+        "function",
+        "impl",
+        "interface",
+        "macro",
+        "method",
+        "module",
+        "struct",
+        "trait",
+        "type",
+        "union"
+      ]
+    },
+    "definitions": {
+      "description": "--name: matching definitions before limits.",
+      "$ref": "#/$defs/count"
+    },
+    "references": {
+      "description": "--name: matching references before limits.",
+      "$ref": "#/$defs/count"
+    },
+    "files_parsed": {
+      "description": "--name: files that contain the name and were parsed.",
+      "$ref": "#/$defs/count"
+    },
+    "files_with_syntax_errors": {
+      "$ref": "#/$defs/count"
+    },
+    "unparsed": {
+      "description": "--name: up to 20 files that contain the name but could not be parsed; search them as text.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "language": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "unsupported_language",
+              "too_large"
+            ]
+          }
+        }
+      }
+    },
+    "unparsed_total": {
+      "$ref": "#/$defs/count"
+    },
+    "stats": {
+      "description": "Only with --stats; makes the output non-deterministic.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "description": "--file mode",
+      "required": [
+        "file",
+        "parsed"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "required": [
+              "resolution"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "result": {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/$defs/symbol"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "--name mode",
+      "required": [
+        "name",
+        "resolution",
+        "definitions",
+        "references",
+        "files_parsed"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "file"
+            ]
+          },
+          {
+            "required": [
+              "parsed"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "result": {
+          "properties": {
+            "items": {
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/definition"
+                  },
+                  {
+                    "$ref": "#/$defs/reference"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\\\/]"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source": {
+      "description": "Only with --include-source: the item's lines (a reference: its one line, trimmed). Redacted like all output (FR-SEC-6). Dropped first when the output is over budget.",
+      "type": "string"
+    },
+    "symbol": {
+      "type": "object",
+      "required": [
+        "name",
+        "kind",
+        "line",
+        "end_line"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "class",
+            "constant",
+            "enum",
+            "function",
+            "impl",
+            "interface",
+            "macro",
+            "method",
+            "module",
+            "struct",
+            "trait",
+            "type",
+            "union"
+          ]
+        },
+        "line": {
+          "description": "First line, 1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "description": "Last line, 1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "signature": {
+          "description": "Declaration text up to the body, whitespace collapsed, at most 200 characters plus an ellipsis.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "Name of the innermost enclosing definition.",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "definition": {
+      "type": "object",
+      "required": [
+        "path",
+        "role",
+        "name",
+        "kind",
+        "line",
+        "end_line"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "role": {
+          "const": "definition"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "class",
+            "constant",
+            "enum",
+            "function",
+            "impl",
+            "interface",
+            "macro",
+            "method",
+            "module",
+            "struct",
+            "trait",
+            "type",
+            "union"
+          ]
+        },
+        "line": {
+          "description": "First line, 1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "description": "Last line, 1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "signature": {
+          "description": "Declaration text up to the body, whitespace collapsed, at most 200 characters plus an ellipsis.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "Name of the innermost enclosing definition.",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": [
+        "path",
+        "role",
+        "name",
+        "kind",
+        "line"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "role": {
+          "const": "reference"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "call: a call, `new`, macro or JSX element; type: a type use; import: a name in an import or re-export.",
+          "enum": [
+            "call",
+            "import",
+            "type"
+          ]
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "parent": {
+          "description": "Name of the innermost enclosing definition.",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        }
+      }
+    }
+  }
+}

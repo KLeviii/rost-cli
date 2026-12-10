@@ -1,0 +1,59 @@
+# cargo-deny policy (ADR-0008, FR-SEC-1, NFR-11). Run: cargo deny check
+
+[graph]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+]
+all-features = true
+
+[advisories]
+unmaintained = "all"
+unsound = "all"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+# The allow-list is the project policy (ADR-0008), not a list of licenses in use today.
+unused-allowed-license = "allow"
+# Permissive licenses compatible with MIT OR Apache-2.0 distribution.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+deny = [
+    # FR-SEC-1: the binary must contain no networking code.
+    { crate = "reqwest", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "hyper", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "ureq", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "curl", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "isahc", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "attohttpc", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "rustls", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "native-tls", reason = "ROST makes no network requests (FR-SEC-1)" },
+    { crate = "openssl", reason = "ROST makes no network requests (FR-SEC-1)" },
+    # ADR-0006: Git is read through the git executable.
+    { crate = "git2", use-instead = "git CLI subprocess (ADR-0006)" },
+    { crate = "gix", use-instead = "git CLI subprocess (ADR-0006)" },
+    # ADR-0003: no OpenAI tokenizers as false-precision proxies.
+    { crate = "tiktoken-rs", reason = "wrong tokenizer family (ADR-0003)" },
+    { crate = "bpe-openai", reason = "wrong tokenizer family (ADR-0003)" },
+    # Prefer raw bindings if Windows APIs are ever needed.
+    { crate = "windows", use-instead = "windows-sys" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

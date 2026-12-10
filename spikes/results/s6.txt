@@ -1,0 +1,24 @@
+repo=corpora/django indexed_files=3052 cases=300 strip_identifiers=false
+rost-lexical  recall@16KiB=0.756 MRR=0.625 avg_bytes=15150
+grep+read5    recall@5files=0.237 MRR=0.271 avg_bytes=718952
+grep+read     recall@16KiB=0.005 (whole files in rank order while they fit)
+repo=corpora/django indexed_files=3052 cases=300 strip_identifiers=true
+rost-lexical  recall@16KiB=0.477 MRR=0.350 avg_bytes=12242
+grep+read5    recall@5files=0.202 MRR=0.212 avg_bytes=578364
+grep+read     recall@16KiB=0.010 (whole files in rank order while they fit)
+repo=corpora/core indexed_files=527 cases=300 strip_identifiers=false
+rost-lexical  recall@16KiB=0.667 MRR=0.524 avg_bytes=9523
+grep+read5    recall@5files=0.347 MRR=0.426 avg_bytes=410359
+grep+read     recall@16KiB=0.015 (whole files in rank order while they fit)
+repo=corpora/core indexed_files=527 cases=300 strip_identifiers=true
+rost-lexical  recall@16KiB=0.597 MRR=0.452 avg_bytes=8417
+grep+read5    recall@5files=0.342 MRR=0.427 avg_bytes=393614
+grep+read     recall@16KiB=0.013 (whole files in rank order while they fit)
+repo=corpora/ripgrep indexed_files=105 cases=300 strip_identifiers=false
+rost-lexical  recall@16KiB=0.712 MRR=0.450 avg_bytes=5002
+grep+read5    recall@5files=0.456 MRR=0.359 avg_bytes=458330
+grep+read     recall@16KiB=0.004 (whole files in rank order while they fit)
+repo=corpora/ripgrep indexed_files=105 cases=300 strip_identifiers=true
+rost-lexical  recall@16KiB=0.631 MRR=0.371 avg_bytes=4181
+grep+read5    recall@5files=0.367 MRR=0.307 avg_bytes=439816
+grep+read     recall@16KiB=0.004 (whole files in rank order while they fit)

@@ -1,0 +1,57 @@
+[package]
+name = "rost-cli"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Local-first, deterministic repository facts for AI coding agents"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["cli", "code-search", "tree-sitter", "ai-agents", "mcp"]
+categories = ["command-line-utilities", "development-tools"]
+# Spikes, research docs and CI files are not part of the published crate.
+exclude = ["spikes/", "docs/", ".github/"]
+publish = false # flip when ready to publish v0.1 (ADR-0013)
+
+[lib]
+name = "rost"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rost"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
+globset = "0.4.22"
+ignore = "0.4.35"
+# Symbol extraction (M5). ROST runs its own query files with the core query
+# engine; `tree-sitter-tags` is not used (spike S1: the stock tag queries are
+# too coarse). Grammars compile C through `cc` at build time.
+tree-sitter = "0.27.2"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
+tree-sitter-javascript = "0.25.0"
+# Secret redaction (FR-SEC-6). Already in the tree through `ignore`/`globset`
+# as regex-automata; this adds only the `regex` front end.
+regex = { version = "1.13", default-features = false, features = ["std", "perf"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+
+[dev-dependencies]
+# Validates golden outputs against schemas/*.json. No default features: no HTTP schema resolution.
+jsonschema = { version = "0.65", default-features = false }
+
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

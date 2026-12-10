@@ -1,0 +1,1 @@
+{"schema":"rost.error/1","code":"path_outside_root","message":"path is outside the workspace root: ../secrets"}

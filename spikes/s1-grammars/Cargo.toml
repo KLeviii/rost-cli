@@ -1,0 +1,27 @@
+[package]
+name = "s1-grammars"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+default = []
+rust = ["dep:tree-sitter-rust"]
+ts = ["dep:tree-sitter-typescript"]
+js = ["dep:tree-sitter-javascript"]
+py = ["dep:tree-sitter-python"]
+java = ["dep:tree-sitter-java"]
+php = ["dep:tree-sitter-php"]
+mvp = ["rust", "ts", "js", "py"]
+all = ["mvp", "java", "php"]
+
+[dependencies]
+tree-sitter = "0.27"
+tree-sitter-tags = "0.27"
+tree-sitter-rust = { version = "0.24", optional = true }
+tree-sitter-typescript = { version = "0.23", optional = true }
+tree-sitter-javascript = { version = "0.25", optional = true }
+tree-sitter-python = { version = "0.25", optional = true }
+tree-sitter-java = { version = "0.23", optional = true }
+tree-sitter-php = { version = "0.25", optional = true }
