@@ -1,24 +1,41 @@
 # ROST
 
-> **Status: early development.** Design, decision records and Phase 1 spike results are in place; `rost inspect`, `rost symbols` (`--file` and `--name`), `rost context` (including `--changed`) and `rost changes` work for Rust, TypeScript, JavaScript, Python and Vue single-file components. Nothing here is ready for general use.
+> **Status: early development (pre-0.1).** All MVP commands work; output schemas and flags may still change before 1.0.
 
-ROST is a planned small, native, local-first command-line tool that gives AI coding agents (Claude Code first) compact, structured and explainable facts about a repository: its layout, symbols, references, Git changes, and the code most relevant to a query. The aim is that agents read fewer files, run fewer exploratory commands and use less context.
+ROST is a small, native, local-first command-line tool that gives AI coding agents (Claude Code first) compact, structured and explainable facts about a repository: its layout, symbols, references, Git changes, and the code most relevant to a query. The aim is that agents read fewer files, run fewer exploratory commands and use less context.
 
 ROST is **deterministic software, not an AI system**. It does lexical retrieval, Tree-sitter-based symbol extraction, reference-graph ranking and byte-budgeted output. The calling agent interprets the user's request; ROST returns evidence with a reason attached to every item.
 
-## Planned commands (v0.1)
+## Commands
 
 ```text
-rost inspect                          # project type, manifests, entry points, test layout
+rost inspect                          # languages, manifests, frameworks, entry points, test layout
 rost symbols --file src/orders.ts     # outline of one file, with line ranges
-rost symbols --name saveWorkOrder     # definitions and referencing locations
-rost context --query "work order save billing" --max-bytes 16000
-rost changes                          # git status and diff mapped to symbols, related tests
+rost symbols --name saveWorkOrder     # definitions, then referencing locations
+rost context --query "work order save billing"   # ranked files and definitions, with reasons
+rost context --changed                # what the uncommitted changes touch
+rost changes                          # git status mapped to definitions, tests and dependents
+rost changes --last 5                 # recent commits with their paths
 ```
 
-Planned installation: `cargo install rost-cli` (the crate is named `rost-cli` because `rost` is taken on crates.io; the command is still `rost`), plus prebuilt Windows binaries with SHA-256 checksums on GitHub Releases.
+Every command prints one JSON document (`--format jsonl` for one item per line, `--format text` for people, `--pretty` for indented JSON) within a byte budget (`--max-bytes`, `--max-results`). Token counts are estimates and say how they were estimated. Supported languages: Rust, TypeScript/TSX, JavaScript/JSX, Python and Vue single-file components; other files still take part through their paths.
 
-All commands produce versioned, deterministic JSON with hard output-size limits. Token counts are reported only as estimates, and the estimation method is stated in the output.
+### Install
+
+From source, with Rust 1.90 or later:
+
+```sh
+cargo install --locked --git https://github.com/KLeviii/rost-cli rost-cli
+```
+
+The crate is named `rost-cli` because `rost` is taken on crates.io; the command is `rost`. Prebuilt Windows binaries with SHA-256 checksums are planned for GitHub Releases.
+
+### Use with an AI agent
+
+- **Claude Code:** copy [integrations/claude/skills/rost](integrations/claude/skills/rost) to `.claude/skills/rost` in your project (or `~/.claude/skills/rost` for all projects). Claude then calls `rost` when it needs repository facts.
+- **Any agent with a shell:** paste [integrations/agents/AGENTS.md](integrations/agents/AGENTS.md) into your `AGENTS.md` or `CLAUDE.md`.
+
+Both only describe the CLI; nothing is installed or changed for you.
 
 ## Principles
 
@@ -43,7 +60,7 @@ All commands produce versioned, deterministic JSON with hard output-size limits.
 
 ## Acknowledgements
 
-ROST's ranking approach is inspired by the repository map in [Aider](https://github.com/Aider-AI/aider) (Apache-2.0), which combines Tree-sitter tags with personalized PageRank. ROST re-implements the idea independently. File walking is planned to use the `ignore` crate from [ripgrep](https://github.com/BurntSushi/ripgrep).
+ROST's ranking approach is inspired by the repository map in [Aider](https://github.com/Aider-AI/aider) (Apache-2.0), which combines Tree-sitter tags with personalized PageRank. ROST re-implements the idea independently. File walking uses the `ignore` crate from [ripgrep](https://github.com/BurntSushi/ripgrep).
 
 ## License
 

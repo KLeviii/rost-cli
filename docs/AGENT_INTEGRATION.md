@@ -107,27 +107,9 @@ The cost is that Claude must know the CLI exists. The Skill solves that with pro
 
 Why C at all: structured tool calls avoid shell quoting problems on Windows, give typed arguments, and work in agents without shell access. The "no permanent background process" principle is kept in spirit: the MCP server is a child of the client, does no background work, holds no file watchers, and exits when the client closes stdin. This trade-off is recorded in [ADR-0007](DECISIONS/0007-agent-integration-surface.md).
 
-### 3.2 Skill (draft for `integrations/claude/skills/rost/SKILL.md`)
+### 3.2 Skill
 
-```markdown
----
-name: rost
-description: Repository facts for this project via the local `rost` CLI. Use before reading files to find relevant code, outline a file, locate symbol definitions and references, or summarise the current git changes.
----
-
-Run `rost` from the project root. Output is JSON with a `schema` field.
-
-- Orient in the project: `rost inspect`
-- Outline a file instead of reading it: `rost symbols --file <path>`
-- Find definitions and references: `rost symbols --name <Identifier>`
-- Find code relevant to a task: `rost context --query "<identifiers and keywords>" --max-bytes 16000`
-  - Put concrete identifiers, file-name words and domain terms in the query. rost matches terms lexically; it does not interpret sentences.
-  - Each item has `reasons`; use them to decide what to read next.
-  - Then read only the returned line ranges.
-- Summarise current changes: `rost changes`
-
-If `truncated` is true, narrow the query or add `--path`. rost never returns secrets or files outside the project.
-```
+The Skill is [integrations/claude/skills/rost/SKILL.md](../integrations/claude/skills/rost/SKILL.md) (M11); an equivalent snippet for `AGENTS.md` or `CLAUDE.md` is [integrations/agents/AGENTS.md](../integrations/agents/AGENTS.md). Its description names the situations (find code for a task, outline a file, definitions and uses, current changes) so that Claude loads it before broad reads. The body maps each situation to one command and explains `truncated`, `unparsed` and the exit codes.
 
 The Skill text deliberately tells the agent that ROST is lexical, so the agent does the term expansion itself. This is the division of labour from [ADR-0002](DECISIONS/0002-deterministic-core-no-ai.md).
 

@@ -9,7 +9,7 @@ readme = "README.md"
 keywords = ["cli", "code-search", "tree-sitter", "ai-agents", "mcp"]
 categories = ["command-line-utilities", "development-tools"]
 # Spikes, research docs and CI files are not part of the published crate.
-exclude = ["spikes/", "docs/", ".github/"]
+exclude = ["spikes/", "docs/", ".github/", "brand/"]
 publish = false # flip when ready to publish v0.1 (ADR-0013)
 
 [lib]
