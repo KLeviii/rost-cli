@@ -360,8 +360,9 @@ impl SymbolsFixture {
             ("web/page.jsx", b"export default function Page() {\n  return <main />;\n}\n"),
             ("src/crlf.rs", b"fn a() {}\r\n\r\nfn b() {\r\n}\r\n"),
             ("web/broken.ts", b"export function ok() {}\nfunction broken( {\n"),
+            ("tool.go", b"package main\n\nfunc run() {}\n"),
             ("tool.py", b"def run():\n    pass\n"),
-            ("web/App.vue", b"<script setup>\nconst a = 1\n</script>\n"),
+            ("web/App.vue", b"<template><p>{{ a }}</p></template>\n<script setup>\nconst a = 1\n</script>\n"),
             ("src/blob.rs", b"fn x() {}\0\0\0"),
             ("src/big.rs", &[b'/'; 4096]),
             ("generated/out.rs", b"pub fn generated() {}\n"),
@@ -460,6 +461,16 @@ fn symbols_every_grammar() {
         (jsx["language"].as_str(), outline(&jsx)),
         (Some("javascript"), vec!["function Page 1-3".to_string()])
     );
+    let py = fx.json(&["--file", "tool.py"]);
+    assert_eq!(
+        (py["language"].as_str(), outline(&py)),
+        (Some("python"), vec!["function run 1-2".to_string()])
+    );
+    let vue = fx.json(&["--file", "web/App.vue"]);
+    assert_eq!(
+        (vue["language"].as_str(), outline(&vue)),
+        (Some("vue"), vec!["constant a 3-3".to_string()])
+    );
     let crlf = fx.json(&["--file", "src/crlf.rs"]);
     assert_eq!(outline(&crlf), ["function a 1-1", "function b 3-4"]);
     // Backslashes are accepted on the command line; output uses `/`.
@@ -477,8 +488,7 @@ fn symbols_degrade_gracefully() {
     assert!(outline(&broken).contains(&"function ok 1-1".to_string()));
 
     for (file, reason) in [
-        ("tool.py", "unsupported_language"),
-        ("web/App.vue", "unsupported_language"),
+        ("tool.go", "unsupported_language"),
         ("src/blob.rs", "binary"),
     ] {
         let doc = fx.json(&["--file", file]);
@@ -590,6 +600,7 @@ fn name_fixture(tag: &str) -> SymbolsFixture {
         ),
         ("web/page.jsx", "export default function Page() {\n  save();\n  return <SaveButton />;\n}\n".into()),
         ("tool.py", "def run():\n    save()\n".into()),
+        ("tool.go", "package main\n\nfunc run() { save() }\n".into()),
         ("generated/out.rs", "pub fn save() {}\n".into()),
         (".env", "save=1\n".into()),
     ];
@@ -647,6 +658,7 @@ fn symbols_name_exact_prefix_and_text_matches() {
             "definition function save src/store.rs:1",
             "reference call save src/main.rs:5",
             "reference call save src/store.rs:7",
+            "reference call save tool.py:2",
             "reference call save web/Button.tsx:2",
             "reference import save web/api.ts:1",
             "reference call save web/api.ts:3",
@@ -654,10 +666,10 @@ fn symbols_name_exact_prefix_and_text_matches() {
             "reference call save web/page.jsx:2",
         ]
     );
-    // Python is not parsed yet, so its match is listed for a text search; the
+    // Go is not parsed, so its match is listed for a text search; the
     // gitignored file and the sensitive file are never searched.
-    assert_eq!(doc["unparsed"][0]["path"], "tool.py");
-    assert_eq!(doc["unparsed"][0]["language"], "python");
+    assert_eq!(doc["unparsed"][0]["path"], "tool.go");
+    assert_eq!(doc["unparsed"][0]["language"], "go");
     let text = doc.to_string();
     assert!(!text.contains("generated/"));
     assert!(!text.contains(".env"));
@@ -729,7 +741,7 @@ fn symbols_name_budget_keeps_definitions_first() {
     let roles: Vec<String> = located(&doc);
     assert!(roles[0].starts_with("definition"));
     assert!(roles.iter().skip(1).all(|r| r.starts_with("reference")));
-    assert_eq!(doc["references"], 207);
+    assert_eq!(doc["references"], 208);
 }
 
 #[test]

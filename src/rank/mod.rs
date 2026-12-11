@@ -282,11 +282,15 @@ pub fn rank(index: &Index, paths: &[String], query: &Query, profile: Profile) ->
                     .is_some_and(|&f| symbol_raw[f].iter().any(|&r| r > 0.0))
         })
         .collect();
+    let ambiguous = ambiguous_test_keys(paths.iter().map(String::as_str));
     let mut source_keys = BTreeSet::new();
     let mut test_keys = BTreeSet::new();
     for (p, path) in paths.iter().enumerate() {
         if seeded[p] && lang::is_source(path) {
             let (is_test, key) = test_key(path);
+            if ambiguous.contains(&key) {
+                continue;
+            }
             if is_test {
                 test_keys.insert(key);
             } else {
@@ -483,6 +487,27 @@ fn path_terms(path: &str) -> Vec<String> {
         _ => path,
     };
     terms::name_terms(stem)
+}
+
+/// Source files sharing a stem beyond this count make it ambiguous for test
+/// links: `__init__.py`, `mod.rs`, `index.ts`, `models.py`.
+pub const MAX_STEM_SOURCES: usize = 3;
+
+/// Stems ([`test_key`]) of more than [`MAX_STEM_SOURCES`] source files that
+/// are not tests: linking tests by such a name says nothing.
+pub fn ambiguous_test_keys<'a>(paths: impl Iterator<Item = &'a str>) -> BTreeSet<String> {
+    let mut count: HashMap<String, usize> = HashMap::new();
+    for path in paths.filter(|p| lang::is_source(p)) {
+        let (is_test, key) = test_key(path);
+        if !is_test {
+            *count.entry(key).or_default() += 1;
+        }
+    }
+    count
+        .into_iter()
+        .filter(|&(_, n)| n > MAX_STEM_SOURCES)
+        .map(|(key, _)| key)
+        .collect()
 }
 
 /// Whether a path is a test, and the stem that links it to its source file:
@@ -713,6 +738,25 @@ mod tests {
         assert_eq!(test_key("pkg/test_save.py"), (true, "save".into()));
         assert_eq!(test_key("pkg/save_test.go"), (true, "save".into()));
         assert_eq!(test_key("src/attest.rs"), (false, "attest".into()));
+    }
+
+    #[test]
+    fn common_stems_are_ambiguous_for_test_links() {
+        let paths = [
+            "a/__init__.py",
+            "b/__init__.py",
+            "c/__init__.py",
+            "d/__init__.py",
+            "tests/__init__.py",
+            "src/save.rs",
+            "tests/save.rs",
+            "x/mod.rs",
+            "y/mod.rs",
+            "README.md",
+            "docs/save.md",
+        ];
+        let ambiguous = ambiguous_test_keys(paths.into_iter());
+        assert_eq!(ambiguous.into_iter().collect::<Vec<_>>(), ["__init__"]);
     }
 
     #[test]

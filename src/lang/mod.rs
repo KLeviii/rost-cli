@@ -23,6 +23,8 @@ const TYPESCRIPT_REFS: &str = include_str!("queries/typescript_refs.scm");
 const JAVASCRIPT_DEFS: &str = include_str!("queries/javascript.scm");
 const JAVASCRIPT_REFS: &str = include_str!("queries/javascript_refs.scm");
 const JSX_REFS: &str = include_str!("queries/jsx_refs.scm");
+const PYTHON_DEFS: &str = include_str!("queries/python.scm");
+const PYTHON_REFS: &str = include_str!("queries/python_refs.scm");
 
 /// Symbol kinds, as they appear in output and in `--kind`.
 pub const KINDS: &[&str] = &[
@@ -55,6 +57,11 @@ pub enum Language {
     Tsx,
     /// JavaScript including JSX.
     JavaScript,
+    Python,
+    /// The `<script>` blocks of a Vue single-file component, parsed with the
+    /// TypeScript grammar (which also accepts plain JavaScript) at their
+    /// positions in the `.vue` file.
+    Vue,
 }
 
 impl Language {
@@ -66,6 +73,8 @@ impl Language {
             "ts" | "mts" | "cts" => Language::TypeScript,
             "tsx" => Language::Tsx,
             "js" | "mjs" | "cjs" | "jsx" => Language::JavaScript,
+            "py" | "pyi" => Language::Python,
+            "vue" => Language::Vue,
             _ => return None,
         })
     }
@@ -77,6 +86,8 @@ impl Language {
             Language::TypeScript => "typescript",
             Language::Tsx => "tsx",
             Language::JavaScript => "javascript",
+            Language::Python => "python",
+            Language::Vue => "vue",
         }
     }
 
@@ -86,15 +97,20 @@ impl Language {
             Language::TypeScript => 1,
             Language::Tsx => 2,
             Language::JavaScript => 3,
+            Language::Python => 4,
+            Language::Vue => 5,
         }
     }
 
     fn grammar(self) -> tree_sitter::Language {
         match self {
             Language::Rust => tree_sitter_rust::LANGUAGE.into(),
-            Language::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+            Language::TypeScript | Language::Vue => {
+                tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
+            }
             Language::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
             Language::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
+            Language::Python => tree_sitter_python::LANGUAGE.into(),
         }
     }
 
@@ -110,10 +126,12 @@ impl Language {
                 JAVASCRIPT_REFS,
                 JSX_REFS,
             ],
-            (Language::TypeScript | Language::Tsx, Mode::Definitions) => {
+            (Language::Python, Mode::Definitions) => &[PYTHON_DEFS],
+            (Language::Python, Mode::References) => &[PYTHON_DEFS, PYTHON_REFS],
+            (Language::TypeScript | Language::Tsx | Language::Vue, Mode::Definitions) => {
                 &[ECMA_DEFS, TYPESCRIPT_DEFS]
             }
-            (Language::TypeScript, Mode::References) => {
+            (Language::TypeScript | Language::Vue, Mode::References) => {
                 &[ECMA_DEFS, TYPESCRIPT_DEFS, ECMA_REFS, TYPESCRIPT_REFS]
             }
             (Language::Tsx, Mode::References) => &[
@@ -179,8 +197,6 @@ pub fn is_source(name: &str) -> bool {
 pub fn unsupported_source(name: &str) -> Option<&'static str> {
     let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
     Some(match ext.as_str() {
-        "py" | "pyi" => "python",
-        "vue" => "vue",
         "svelte" => "svelte",
         "java" => "java",
         "kt" | "kts" => "kotlin",
@@ -263,7 +279,7 @@ struct Compiled {
 /// Compiled queries for one [`Mode`], shared between threads.
 pub struct Extractor {
     mode: Mode,
-    compiled: [OnceLock<Result<Compiled, String>>; 4],
+    compiled: [OnceLock<Result<Compiled, String>>; 6],
 }
 
 impl std::fmt::Debug for Extractor {
@@ -323,6 +339,14 @@ impl Extractor {
         source: &[u8],
     ) -> Result<FileSymbols, Error> {
         let compiled = self.compiled(lang)?;
+        let original = source;
+        let masked;
+        let source = if lang == Language::Vue {
+            masked = vue_scripts(source);
+            masked.as_slice()
+        } else {
+            source
+        };
         worker
             .parser
             .set_language(&lang.grammar())
@@ -371,9 +395,14 @@ impl Extractor {
                 _ => {}
             }
         }
+        let mut symbols = resolve(found, source);
+        if lang == Language::Vue && self.mode == Mode::References {
+            symbols.references.extend(vue_template_references(original));
+            symbols.references.sort_by_key(|r| r.line);
+        }
         Ok(FileSymbols {
             syntax_errors: tree.root_node().has_error(),
-            ..resolve(found, source)
+            ..symbols
         })
     }
 }
@@ -491,7 +520,7 @@ fn resolve(mut found: Vec<Found<'_>>, source: &[u8]) -> FileSymbols {
                     continue;
                 }
                 let kind = match (kind, parent) {
-                    ("function", Some((_, _, "impl" | "trait"))) => "method",
+                    ("function", Some((_, _, "impl" | "trait" | "class"))) => "method",
                     (kind, _) => kind,
                 };
                 symbols.push(Symbol {
@@ -511,6 +540,162 @@ fn resolve(mut found: Vec<Found<'_>>, source: &[u8]) -> FileSymbols {
         references,
         syntax_errors: false,
     }
+}
+
+/// A `.vue` file with every byte outside its `<script>` blocks blanked
+/// (line breaks kept), so that parsing the result gives byte offsets and
+/// lines of the original file. Template and style are not parsed.
+pub fn vue_scripts(source: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = source
+        .iter()
+        .map(|&b| if b == b'\n' { b'\n' } else { b' ' })
+        .collect();
+    let lower = source.to_ascii_lowercase();
+    let mut at = 0;
+    while let Some(open) = find_bytes(&lower[at..], b"<script").map(|i| at + i) {
+        let after = open + b"<script".len();
+        // `<scripts>` or `<script-x>` are not script tags.
+        if !matches!(
+            lower.get(after),
+            Some(b'>' | b' ' | b'\t' | b'\n' | b'\r' | b'/')
+        ) {
+            at = after;
+            continue;
+        }
+        let Some(start) = find_bytes(&lower[after..], b">").map(|i| after + i + 1) else {
+            break;
+        };
+        let end = find_bytes(&lower[start..], b"</script").map_or(source.len(), |i| start + i);
+        out[start..end].copy_from_slice(&source[start..end]);
+        at = end;
+    }
+    out
+}
+
+/// References in a Vue `<template>`, found from text: components used as
+/// tags (`<SaveButton>`, `<save-button>`) and functions called or bound as
+/// event handlers in `{{ }}` and directive values (`@click="save"`,
+/// `:label="format(x)"`). Kind `call`, without a parent.
+pub fn vue_template_references(source: &[u8]) -> Vec<Reference> {
+    static PATTERNS: OnceLock<Option<[regex::bytes::Regex; 4]>> = OnceLock::new();
+    let Some([tag, mustache, directive, call]) = PATTERNS
+        .get_or_init(|| {
+            // ASCII only: the release build may have no Unicode tables.
+            let re = |p: &str| regex::bytes::Regex::new(&format!("(?-u){p}")).ok();
+            Some([
+                re(r"<([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)")?,
+                re(r"(?s)\{\{(.*?)\}\}")?,
+                re(
+                    r#"[ \t\r\n](@|v-on:|:|v-bind:|v-[a-z]+(?:-[a-z]+)*)([A-Za-z0-9_.:\[\]-]*)="([^"]*)""#,
+                )?,
+                re(r"([A-Za-z_$][A-Za-z0-9_$]*)[ \t\r\n]*\(")?,
+            ])
+        })
+        .as_ref()
+    else {
+        return Vec::new();
+    };
+    let lower = source.to_ascii_lowercase();
+    let Some(start) = find_bytes(&lower, b"<template") else {
+        return Vec::new();
+    };
+    let end = lower
+        .windows(b"</template>".len())
+        .rposition(|w| w == b"</template>")
+        .map_or(source.len(), |i| i + b"</template>".len())
+        .max(start);
+    let template = &source[start..end];
+    let line_at = |offset: usize| {
+        1 + source[..start + offset]
+            .iter()
+            .filter(|&&b| b == b'\n')
+            .count()
+    };
+    // (name, byte offset in the template)
+    let mut found: Vec<(Vec<u8>, usize)> = Vec::new();
+    for c in tag.captures_iter(template).skip(1) {
+        let Some(m) = c.get(1) else { continue };
+        let name = m.as_bytes();
+        if name[0].is_ascii_uppercase() {
+            found.push((name.to_vec(), m.start()));
+        } else if name.contains(&b'-') {
+            // `save-button` resolves to the component `SaveButton`.
+            let pascal: Vec<u8> = name
+                .split(|&b| b == b'-')
+                .flat_map(|part| {
+                    part.iter()
+                        .enumerate()
+                        .map(|(i, &b)| if i == 0 { b.to_ascii_uppercase() } else { b })
+                })
+                .collect();
+            found.push((pascal, m.start()));
+        }
+    }
+    let calls = |text: &[u8], offset: usize, found: &mut Vec<(Vec<u8>, usize)>| {
+        for c in call.captures_iter(text) {
+            if let Some(m) = c.get(1) {
+                found.push((m.as_bytes().to_vec(), offset + m.start()));
+            }
+        }
+    };
+    for c in mustache.captures_iter(template) {
+        if let Some(m) = c.get(1) {
+            calls(m.as_bytes(), m.start(), &mut found);
+        }
+    }
+    for c in directive.captures_iter(template) {
+        let (Some(prefix), Some(value)) = (c.get(1), c.get(3)) else {
+            continue;
+        };
+        let handler = matches!(prefix.as_bytes(), b"@" | b"v-on:");
+        let bare = value
+            .as_bytes()
+            .iter()
+            .all(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$');
+        if handler && bare && !value.as_bytes().is_empty() {
+            found.push((value.as_bytes().to_vec(), value.start()));
+        } else {
+            calls(value.as_bytes(), value.start(), &mut found);
+        }
+    }
+    let mut out: Vec<Reference> = found
+        .into_iter()
+        .map(|(name, offset)| (String::from_utf8_lossy(&name).into_owned(), offset))
+        .filter(|(name, _)| !name.is_empty() && !is_template_keyword(name))
+        .map(|(name, offset)| Reference {
+            name,
+            kind: "call",
+            line: line_at(offset),
+            parent: None,
+        })
+        .collect();
+    out.sort_by(|a, b| (a.line, &a.name).cmp(&(b.line, &b.name)));
+    out
+}
+
+/// Words that look like calls in template expressions but are not names.
+fn is_template_keyword(name: &str) -> bool {
+    matches!(
+        name,
+        "if" | "for"
+            | "while"
+            | "switch"
+            | "return"
+            | "typeof"
+            | "new"
+            | "in"
+            | "of"
+            | "function"
+            | "template"
+            | "slot"
+            | "component"
+            | "transition"
+            | "keep-alive"
+    )
+}
+
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|w| w == needle)
 }
 
 /// Last line of a node; a node that ends right after a newline ends on the line before.
@@ -547,6 +732,8 @@ fn base_type_name(node: Node<'_>, source: &[u8]) -> String {
 /// Declaration text from the start of the item (or its `export`) to its body;
 /// the first line when there is no body.
 fn signature(def: Node<'_>, source: &[u8]) -> Option<String> {
+    // Python decorators are left out: the signature starts at `def`/`class`.
+    let def = decorated(def);
     let start = match def.parent() {
         Some(p) if p.kind() == "export_statement" => p.start_byte(),
         _ => def.start_byte(),
@@ -562,7 +749,17 @@ fn signature(def: Node<'_>, source: &[u8]) -> Option<String> {
     (!sig.is_empty()).then_some(sig)
 }
 
+/// The definition inside a Python `decorated_definition`, else `def` itself.
+fn decorated(def: Node<'_>) -> Node<'_> {
+    if def.kind() == "decorated_definition" {
+        def.child_by_field_name("definition").unwrap_or(def)
+    } else {
+        def
+    }
+}
+
 fn body(def: Node<'_>) -> Option<Node<'_>> {
+    let def = decorated(def);
     if let Some(b) = def.child_by_field_name("body") {
         return Some(b);
     }
@@ -589,11 +786,13 @@ fn clip(s: &str) -> String {
 mod tests {
     use super::*;
 
-    const LANGUAGES: [Language; 4] = [
+    const LANGUAGES: [Language; 6] = [
         Language::Rust,
         Language::TypeScript,
         Language::Tsx,
         Language::JavaScript,
+        Language::Python,
+        Language::Vue,
     ];
 
     fn outline(lang: Language, src: &str) -> Vec<String> {
@@ -649,8 +848,10 @@ mod tests {
             Language::from_file_name("x.mjs"),
             Some(Language::JavaScript)
         );
-        assert_eq!(Language::from_file_name("x.py"), None);
-        assert_eq!(Language::from_file_name("App.vue"), None);
+        assert_eq!(Language::from_file_name("x.py"), Some(Language::Python));
+        assert_eq!(Language::from_file_name("x.pyi"), Some(Language::Python));
+        assert_eq!(Language::from_file_name("App.vue"), Some(Language::Vue));
+        assert_eq!(Language::from_file_name("x.go"), None);
         assert_eq!(Language::from_file_name("Makefile"), None);
     }
 
@@ -988,5 +1189,171 @@ export class Repo extends Base implements Store<User> {
         let sig = found.symbols[0].signature.clone().expect("signature");
         assert_eq!(sig.chars().count(), MAX_TEXT + 1);
         assert!(sig.ends_with('…'));
+    }
+
+    #[test]
+    fn python_outline() {
+        let src = "\
+import os
+MAX_ITEMS = 10
+logger = None
+
+class Order(Base):
+    \"\"\"An order.\"\"\"
+    TAX = 0.2
+
+    @property
+    def total(self) -> int:
+        def helper():
+            return 1
+        return helper()
+
+async def fetch_orders(limit: int = MAX_ITEMS) -> list[Order]:
+    return []
+
+type Ids = list[int]
+";
+        assert_eq!(
+            outline(Language::Python, src),
+            [
+                "constant MAX_ITEMS 2-2",
+                "class Order 5-13",
+                "method total 9-13 in Order",
+                "function helper 11-12 in total",
+                "function fetch_orders 15-16",
+                "type Ids 18-18",
+            ]
+        );
+        let found = extract(Language::Python, src.as_bytes()).expect("extract");
+        let sig = |name: &str| {
+            found
+                .symbols
+                .iter()
+                .find(|s| s.name == name)
+                .and_then(|s| s.signature.clone())
+        };
+        assert_eq!(sig("total").as_deref(), Some("def total(self) -> int:"));
+        assert_eq!(
+            sig("fetch_orders").as_deref(),
+            Some("async def fetch_orders(limit: int = MAX_ITEMS) -> list[Order]:")
+        );
+    }
+
+    #[test]
+    fn python_references() {
+        let src = "\
+from app.models import Order, Item as It
+import os.path as p
+class Repo(base.Store):
+    @cached(ttl=1)
+    def save(self, o: Order) -> Item:
+        validate(o)
+        self.db.write(o)
+";
+        assert_eq!(
+            refs(Language::Python, src),
+            [
+                "import Order 1",
+                "import Item 1",
+                "import os 2",
+                "import path 2",
+                "type Store 3 in Repo",
+                "call cached 4 in save",
+                "type Order 5 in save",
+                "type Item 5 in save",
+                "call validate 6 in save",
+                "call write 7 in save",
+            ]
+        );
+    }
+
+    #[test]
+    fn vue_script_blocks_keep_file_positions() {
+        let src = "\
+<template>
+  <button @click=\"save\">{{ label }}</button>
+</template>
+
+<script setup lang=\"ts\">
+import { ref } from 'vue'
+const props = defineProps<{ id: number }>()
+const label = ref('Save')
+function save(): void {
+  emit('saved', props.id)
+}
+</script>
+
+<script>
+export default { name: 'SaveButton' }
+</script>
+
+<style scoped>
+button { color: red; }
+</style>
+";
+        assert_eq!(
+            outline(Language::Vue, src),
+            [
+                "constant props 7-7",
+                "constant label 8-8",
+                "function save 9-11"
+            ]
+        );
+        let masked = vue_scripts(src.as_bytes());
+        assert_eq!(masked.len(), src.len());
+        assert_eq!(
+            masked.iter().filter(|&&b| b == b'\n').count(),
+            src.matches('\n').count()
+        );
+        let found = extract(Language::Vue, src.as_bytes()).expect("extract");
+        assert!(!found.syntax_errors);
+        assert_eq!(
+            refs(Language::Vue, src),
+            [
+                "call save 2",
+                "import ref 6",
+                "call defineProps 7 in props",
+                "call ref 8 in label",
+                "call emit 10 in save"
+            ]
+        );
+        let template = "\
+<template>
+  <SaveButton :label=\"format(label)\" @click=\"save\" @input=\"update($event)\" />
+  <save-dialog v-if=\"isOpen()\">{{ t('title') }} {{ count }}</save-dialog>
+  <div>{{ items.map(render) }}</div>
+</template>
+<script setup>
+function save() {}
+</script>
+";
+        let names: Vec<String> = vue_template_references(template.as_bytes())
+            .into_iter()
+            .map(|r| format!("{} {}", r.name, r.line))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "SaveButton 2",
+                "format 2",
+                "save 2",
+                "update 2",
+                "SaveDialog 3",
+                "isOpen 3",
+                "t 3",
+                "map 4",
+            ]
+        );
+        assert!(
+            refs(Language::Vue, template).contains(&"call save 2".to_string()),
+            "template references join the script references"
+        );
+        // `<scripts>` is not a script tag; an unclosed block runs to the end.
+        assert!(
+            vue_scripts(b"<scripts>x</scripts>")
+                .iter()
+                .all(|&b| b == b' ')
+        );
+        assert_eq!(vue_scripts(b"<script>let a = 1"), b"        let a = 1");
     }
 }

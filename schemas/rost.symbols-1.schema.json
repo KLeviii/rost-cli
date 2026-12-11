@@ -21,12 +21,14 @@
       "$ref": "#/$defs/path"
     },
     "language": {
-      "description": "--file: grammar used; absent when the language is not supported.",
+      "description": "--file: language parsed; absent when the language is not supported. `vue` is the <script> blocks of a single-file component, parsed with the TypeScript grammar.",
       "enum": [
         "rust",
         "typescript",
         "tsx",
-        "javascript"
+        "javascript",
+        "python",
+        "vue"
       ]
     },
     "parsed": {

@@ -1,6 +1,6 @@
 # ROST
 
-> **Status: early development.** Design, decision records and Phase 1 spike results are in place; `rost inspect`, `rost symbols` (`--file` and `--name`), `rost context` (including `--changed`) and `rost changes` work for Rust, TypeScript and JavaScript. Nothing here is ready for general use.
+> **Status: early development.** Design, decision records and Phase 1 spike results are in place; `rost inspect`, `rost symbols` (`--file` and `--name`), `rost context` (including `--changed`) and `rost changes` work for Rust, TypeScript, JavaScript, Python and Vue single-file components. Nothing here is ready for general use.
 
 ROST is a planned small, native, local-first command-line tool that gives AI coding agents (Claude Code first) compact, structured and explainable facts about a repository: its layout, symbols, references, Git changes, and the code most relevant to a query. The aim is that agents read fewer files, run fewer exploratory commands and use less context.
 

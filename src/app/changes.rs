@@ -13,7 +13,7 @@ use crate::index::{self, Filter};
 use crate::lang::{self, Language, Mode, Symbol};
 use crate::limits::{CommandKind, LimitRequest, Limits};
 use crate::output::{Candidate, Document, Excluded, Warning};
-use crate::rank::{ChangedFile, test_key};
+use crate::rank::{ChangedFile, ambiguous_test_keys, test_key};
 use crate::workspace::{Content, RelPath, Root, Walk, Workspace, is_sensitive};
 
 pub const SCHEMA: &str = "rost.changes/1";
@@ -245,10 +245,13 @@ pub fn changes(req: &ChangesRequest) -> Result<String, Error> {
     let walk = ws.walk();
     let mut all: Vec<&str> = walk.files.iter().map(|e| e.rel.as_str()).collect();
     all.sort_unstable();
+    let ambiguous = ambiguous_test_keys(all.iter().copied());
     let mut by_key: BTreeMap<String, Vec<(&str, bool)>> = BTreeMap::new();
     for p in &all {
         let (is_test, key) = test_key(p);
-        by_key.entry(key).or_default().push((p, is_test));
+        if !ambiguous.contains(&key) {
+            by_key.entry(key).or_default().push((p, is_test));
+        }
     }
     let mut names: Vec<String> = symbols
         .values()

@@ -52,6 +52,14 @@ jobs:
           ./target/release/rost changes > /dev/null
           ./target/release/rost changes --last 3 --format text > /dev/null
           ./target/release/rost context --changed --query 'git status' > /dev/null
+          # Python and Vue in the release build: definitions, template references.
+          demo="$RUNNER_TEMP/rost-smoke"
+          mkdir -p "$demo"
+          printf '<template>\n  <SaveButton @click="save" />\n</template>\n<script setup lang="ts">\nfunction save(): void {}\n</script>\n' > "$demo/App.vue"
+          printf 'MAX = 1\n\ndef run():\n    save()\n' > "$demo/tool.py"
+          ./target/release/rost --root "$demo" symbols --name save | grep -q '"path":"App.vue","role":"reference"'
+          ./target/release/rost --root "$demo" symbols --name save | grep -q '"path":"tool.py","role":"reference"'
+          ./target/release/rost --root "$demo" symbols --file tool.py | grep -q '"name":"MAX"'
         shell: bash
 
   msrv:
